@@ -286,6 +286,12 @@
     </DataTemplate>
 
     <!-- Inicial de la aplicación; el contenido es el nombre -->
+    <!-- Fondo blanco también en el tema oscuro: muchos logotipos son negros. -->
+    <DataTemplate x:Key="AppImage">
+        <Border Width="36" Height="36" CornerRadius="8" Background="White">
+            <Image Source="{Binding}" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Border>
+    </DataTemplate>
     <DataTemplate x:Key="Monogram">
         <Border Width="36" Height="36" CornerRadius="8" Background="{Binding Converter={StaticResource MonogramBrush}}">
             <TextBlock Text="{Binding Converter={StaticResource Initial}}" Foreground="White" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>

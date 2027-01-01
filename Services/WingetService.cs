@@ -56,16 +56,6 @@ public sealed class WingetService
         output.Contains("cancelada en la solicitud UAC", StringComparison.OrdinalIgnoreCase) ||
         output.Contains("cancelled the installation", StringComparison.OrdinalIgnoreCase);
 
-    public async Task<(bool Success, string Output)> MigratePackageAsync(string id, bool silent, IProgress<WingetProgress>? progress = null)
-    {
-        progress?.Report(new(WingetProgressReader.Removing));
-        var u = await UninstallAsync(id, silent);
-        if (!u.Success) return (false, "No se pudo retirar la versión anterior." + Environment.NewLine + u.Output);
-        var i = await InstallAsync(id, silent, progress);
-        return i.Success ? (true, "Migración completada.") :
-            (false, "La versión anterior se retiró, pero falló la instalación nueva." + Environment.NewLine + i.Output);
-    }
-
     private static async Task<(bool Success, string Output)> RunElevatedWingetAsync(string arguments, string operation)
     {
         var psi = new ProcessStartInfo { FileName="winget.exe", Arguments=arguments, UseShellExecute=true, Verb="runas",
@@ -168,7 +158,7 @@ public sealed class WingetService
         return (result.ExitCode == 0, Combine(result));
     }
 
-    public static bool IsProtectedPackage(string id) => ProtectedPackageIds.Contains(id);
+    public static bool IsProtectedPackage(string id) => ProtectedPackageIds.Contains(id) || WindowsApps.IsEssential(id);
 
     private static readonly HashSet<string> ProtectedPackageIds = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -350,7 +340,11 @@ public sealed class WingetService
 
     internal static List<InstalledPackage> ParseInstalledTable(string output) => ReadTables(output)
         .Where(c => c.Length >= 3)
-        .Select(c => new InstalledPackage { Name = c[0], Id = c[1], Version = c[2], Source = c.Length >= 4 ? c[^1] : "" })
+        .Select(c =>
+        {
+            var (level, note) = WindowsApps.Describe(c[1]) ?? ("", "");
+            return new InstalledPackage { Name = c[0], Id = c[1], Version = c[2], Source = c.Length >= 4 ? c[^1] : "", Level = level, Note = note };
+        })
         .DistinctBy(x => x.Id, StringComparer.OrdinalIgnoreCase).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>

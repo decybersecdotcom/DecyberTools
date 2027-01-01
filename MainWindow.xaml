@@ -19,7 +19,7 @@
                         </ContextMenu>
                     </CheckBox.ContextMenu>
                     <DockPanel>
-                        <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource Monogram}" VerticalAlignment="Center" Margin="0,0,12,0" Focusable="False"/>
+                        <c:AppIcon AppId="{Binding Id}" AppName="{Binding Name}" Margin="0,0,12,0"/>
                         <StackPanel>
                             <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,5"/>
@@ -178,7 +178,7 @@
                                         </CheckBox.ContextMenu>
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="Auto" MinWidth="110"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource Monogram}" Margin="0,0,12,0" Focusable="False"/>
+                                            <c:AppIcon AppId="{Binding Id}" AppName="{Binding Name}" Margin="0,0,12,0"/>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding Id}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
@@ -245,7 +245,26 @@
                                 <ItemsControl x:Name="SearchResultsGrid" ItemsSource="{Binding SearchResults}" ItemTemplate="{StaticResource SoftwareTile}" ItemsPanel="{StaticResource TilesPanel}" Focusable="False"/>
                                 <TextBlock Text="Catálogo" Style="{StaticResource SectionTitle}" Margin="0,20,0,0"/>
                             </StackPanel>
-                            <ItemsControl x:Name="CatalogGrid" ItemsSource="{Binding CatalogView}" ItemTemplate="{StaticResource SoftwareTile}" ItemsPanel="{StaticResource TilesPanel}" Focusable="False"/>
+                            <ItemsControl x:Name="CatalogGrid" ItemsSource="{Binding CatalogView}" ItemTemplate="{StaticResource SoftwareTile}" ItemsPanel="{StaticResource TilesPanel}" Focusable="False">
+                                <ItemsControl.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.ContainerStyle>
+                                            <Style TargetType="GroupItem">
+                                                <Setter Property="Focusable" Value="False"/>
+                                                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GroupItem"><StackPanel Margin="0,0,0,24"><ContentPresenter/><ItemsPresenter/></StackPanel></ControlTemplate></Setter.Value></Setter>
+                                            </Style>
+                                        </GroupStyle.ContainerStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" Margin="0" AutomationProperties.HeadingLevel="Level2"/>
+                                                    <TextBlock Text="{Binding ItemCount}" Style="{StaticResource Muted}" FontSize="14" VerticalAlignment="Bottom" Margin="8,0,0,1"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ItemsControl.GroupStyle>
+                            </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -264,26 +283,31 @@
                             <TextBlock x:Name="InstalledCountText" Text="Programas detectados por WinGet en este equipo." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,0"/>
                         </StackPanel>
                     </DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="0,0,14,10">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,14,10">
+                        <ComboBox x:Name="InstalledKindComboBox" DockPanel.Dock="Right" Width="210" Margin="8,0,0,0" SelectedIndex="0" SelectionChanged="InstalledKind_SelectionChanged" AutomationProperties.Name="Qué mostrar">
+                            <ComboBoxItem Content="Todos los programas"/><ComboBoxItem Content="Vienen con Windows"/><ComboBoxItem Content="Prescindibles"/>
+                        </ComboBox>
+                        <Grid>
                         <TextBox x:Name="InstalledFilterTextBox" TextChanged="InstalledFilterTextBox_TextChanged" AutomationProperties.Name="Buscar en instaladas"/>
                         <TextBlock Text="Buscar por nombre o ID" Style="{StaticResource Muted}" FontSize="14" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0">
                             <TextBlock.Visibility><Binding Path="Text.Length" ElementName="InstalledFilterTextBox" Converter="{StaticResource ZeroToVisible}"/></TextBlock.Visibility>
                         </TextBlock>
-                    </Grid>
+                        </Grid>
+                    </DockPanel>
                     <ListBox x:Name="InstalledGrid" ItemsSource="{Binding InstalledView}" Style="{StaticResource PlainList}" AutomationProperties.Name="Aplicaciones instaladas">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanUninstall}" AutomationProperties.Name="{Binding Name}">
+                                <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanUninstall}" ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Name}">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition Width="90"/><ColumnDefinition Width="Auto" MinWidth="90"/></Grid.ColumnDefinitions>
-                                        <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource Monogram}" Margin="0,0,12,0" Focusable="False"/>
+                                        <c:AppIcon AppId="{Binding Id}" AppName="{Binding Name}" Margin="0,0,12,0"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Id}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding Version}" Style="{StaticResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0"/>
                                         <TextBlock Grid.Column="3" Text="{Binding SourceLabel}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                        <ContentControl Grid.Column="4" Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" VerticalAlignment="Center" Focusable="False"/>
+                                        <ContentControl Grid.Column="4" Content="{Binding Label}" ContentTemplate="{StaticResource Badge}" VerticalAlignment="Center" Focusable="False"/>
                                     </Grid>
                                 </CheckBox>
                             </DataTemplate>
@@ -357,7 +381,7 @@
                                         <DataTemplate>
                                             <Border Style="{StaticResource Card}" Padding="8,10,16,10">
                                                 <Grid>
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                     <ToggleButton Style="{StaticResource FavoriteToggle}" IsChecked="{Binding IsFavorite}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Name}" Style="{StaticResource Body}"/>
@@ -369,7 +393,8 @@
                                                             <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
                                                         </WrapPanel>
                                                     </StackPanel>
-                                                    <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanToggle}" Content="{Binding StateLabel}" Margin="16,0,0,0" AutomationProperties.Name="{Binding Name}"/>
+                                                    <Button Grid.Column="2" Click="TweakDetails_Click" ToolTip="Ver qué cambia en el Registro" AutomationProperties.Name="Ver qué cambia" VerticalAlignment="Center" Margin="12,0,0,0" Background="Transparent" BorderThickness="0"><TextBlock Text="&#xE946;" Style="{StaticResource Icon}" FontSize="14"/></Button>
+                                                    <CheckBox Grid.Column="3" Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanToggle}" Content="{Binding StateLabel}" Margin="16,0,0,0" AutomationProperties.Name="{Binding Name}"/>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>

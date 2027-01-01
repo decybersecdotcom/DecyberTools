@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private readonly HashSet<string> _ignoredUpdateVersions;
     private bool _queuePaused;
     private HashSet<string>? _pack;
+    private bool _installedWaiting;
     private bool _queueCancelled;
 
     public ObservableCollection<PackageUpdate> Updates { get; } = new();
@@ -65,6 +66,7 @@ public partial class MainWindow : Window
         CategoryComboBox.SelectedIndex = 0;
         CatalogView = CollectionViewSource.GetDefaultView(Catalog);
         CatalogView.Filter = FilterCatalog;
+        CatalogView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SoftwareItem.Category)));
         InstalledView = CollectionViewSource.GetDefaultView(InstalledPackages);
         InstalledView.Filter = FilterInstalled;
         foreach (var entry in _storage.LoadHistory().OrderByDescending(x => x.Date)) History.Add(entry);
@@ -309,16 +311,16 @@ public partial class MainWindow : Window
                 else if (WingetService.RequiresInstallerMigration(result.Output))
                 {
                     package.Status="Requiere migración"; if(operation is not null)operation.Status="Requiere migración";
-                    if(Dialogs.Confirm(this, $"{package.Name} usa ahora una tecnología de instalación diferente. Para actualizar hay que desinstalar la versión actual e instalar la nueva.\n\n¿Realizar la migración?", "Migración de paquete"))
+                    if(Dialogs.Confirm(this, $"{package.Name} usa ahora una tecnología de instalación diferente. Para actualizar hay que desinstalar la versión actual e instalar la nueva. Puede que tengas que volver a iniciar sesión en el programa.", "Cambiar a la versión nueva", "Desinstalar e instalar"))
                     {
-                        var migration=await TrackAsync(title, count, x => package.Status = x, p => _winget.MigratePackageAsync(package.Id, SilentCheckBox.IsChecked == true, p));
+                        var migration=await ReinstallWithHelpAsync(title, count, x => package.Status = x, package.Id, package.Name, SilentCheckBox.IsChecked == true);
                         _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Migración {package.Name}: {migration.Output}");
                         if(migration.Success){package.Status="Instalado";package.IsSelected=false;ok++;if(operation is not null)operation.Status="Correcto";AddHistory("Migración",package.Name,package.Id,"Correcto",migration.Output);}
                         else
                         {
                             var stillInstalled=await _winget.IsInstalledAsync(package.Id);
                             package.Status = WingetService.ProprietaryUninstallerFailed(migration.Output)
-                                ? "Requiere desinstalación manual"
+                                ? "Requiere desinstalar la versión actual"
                                 : (stillInstalled ? "Instalado · migración pendiente" : "Error");
                             failed++;
                             if(operation is not null) operation.Status = WingetService.ProprietaryUninstallerFailed(migration.Output) ? "Intervención manual" : "Error";
@@ -344,7 +346,7 @@ public partial class MainWindow : Window
 
                     if (retry)
                     {
-                        var repair = await TrackAsync(title, count, x => package.Status = x, p => _winget.MigratePackageAsync(package.Id, SilentCheckBox.IsChecked == true, p));
+                        var repair = await ReinstallWithHelpAsync(title, count, x => package.Status = x, package.Id, package.Name, SilentCheckBox.IsChecked == true);
                         _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Recuperación {package.Name}: {repair.Output}");
 
                         if (repair.Success)
@@ -374,12 +376,13 @@ public partial class MainWindow : Window
                 }
                 else if (WingetService.ProprietaryUninstallerFailed(result.Output))
                 {
-                    var stillInstalled = await _winget.IsInstalledAsync(package.Id);
-                    package.Status = stillInstalled ? "Requiere desinstalación manual" : "Error";
-                    failed++;
-                    if(operation is not null) operation.Status="Intervención manual";
-                    AddHistory("Actualización",package.Name,package.Id,"Intervención manual",
-                        "El desinstalador propio devolvió 0xFFFFFFFF. No se forzó la retirada automática.");
+                    var retry = Dialogs.Confirm(this, $"{package.Name} no se ha podido actualizar porque su desinstalador ha fallado.\n\n¿Desinstalamos la versión actual e instalamos la nueva? Puede que tengas que volver a iniciar sesión en el programa.", "Falta quitar la versión anterior", "Desinstalar e instalar");
+                    var reinstall = retry ? await ReinstallWithHelpAsync(title, count, x => package.Status = x, package.Id, package.Name, SilentCheckBox.IsChecked == true) : (Success: false, Output: "El desinstalador del programa falló (0xFFFFFFFF).");
+                    _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] {package.Name}: {reinstall.Output}");
+                    if (reinstall.Success) { package.Status = "Instalado"; package.IsSelected = false; ok++; }
+                    else { package.Status = await _winget.IsInstalledAsync(package.Id) ? "Requiere desinstalar la versión actual" : "Error"; failed++; }
+                    if (operation is not null) operation.Status = reinstall.Success ? "Correcto" : "Error";
+                    AddHistory("Actualización", package.Name, package.Id, reinstall.Success ? "Correcto" : "Error", reinstall.Success ? $"{package.InstalledVersion} → {package.AvailableVersion}" : ShortDetails(reinstall.Output));
                 }
                 else
                 {
@@ -517,6 +520,7 @@ public partial class MainWindow : Window
             foreach (var old in InstalledPackages) old.PropertyChanged -= InstalledPackage_PropertyChanged;
             InstalledPackages.Clear();
             foreach (var app in await _winget.GetInstalledPackagesAsync()) { app.Status = WingetService.IsProtectedPackage(app.Id) ? "Protegido" : "Instalado"; app.PropertyChanged += InstalledPackage_PropertyChanged; InstalledPackages.Add(app); }
+            AppIcons.Forget();
             _installedLoaded = true; InstalledCountText.Text = $"{InstalledPackages.Count} aplicaciones detectadas por WinGet."; InstalledView.Refresh(); StatusText.Text = "Lista de aplicaciones instaladas actualizada."; UpdateUninstallCounter();
         }
         catch (Exception ex) { _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] ERROR instaladas: {ex}"); Dialogs.Info(this, ex.Message, "Aplicaciones instaladas"); }
@@ -529,9 +533,12 @@ public partial class MainWindow : Window
     {
         if (_busy) return;
         var selected = InstalledPackages.Where(x => x.IsSelected).ToList(); if (selected.Count == 0) return;
-        if (!Dialogs.Confirm(this, $"Se desinstalarán {selected.Count} aplicaciones.\n\nEsta acción puede eliminar datos o configuraciones de esas aplicaciones.", "Confirmar desinstalación")) return;
+        var names = string.Join("\n", selected.Take(12).Select(x => x.Name)) + (selected.Count > 12 ? $"\ny {selected.Count - 12} más" : "");
+        var warning = names + "\n\nEsto puede eliminar sus datos y su configuración." + (selected.Any(x => x.Level.Length > 0) ? " Las que vienen con Windows se pueden recuperar desde Microsoft Store; las retiradas, no siempre." : "");
+        if (!Dialogs.Confirm(this, warning, selected.Count == 1 ? "¿Desinstalar 1 aplicación?" : $"¿Desinstalar {selected.Count} aplicaciones?", "Desinstalar")) return;
         PrepareQueue([]);
         SetBusy(true, "Desinstalando…");
+        var removed = 0; var notRemoved = new List<string>();
         try
         {
             for (var i = 0; i < selected.Count; i++)
@@ -544,7 +551,7 @@ public partial class MainWindow : Window
                     AddHistory("Desinstalación", app.Name, app.Id, "Omitido", "Componente protegido de Windows");
                     app.IsSelected = false; continue;
                 }
-                var result = await TrackAsync($"{i + 1} de {selected.Count} · {app.Name}", selected.Count, x => app.Status = x, p => { p.Report(new("Desinstalando")); return _winget.UninstallAsync(app.Id, true, app.Source); }); _log.AppendLine(result.Output);
+                var result = await UninstallWithHelpAsync($"{i + 1} de {selected.Count} · {app.Name}", selected.Count, x => app.Status = x, app.Id, app.Name, app.Source); if (result.Success) removed++; else notRemoved.Add(app.Name); _log.AppendLine(result.Output);
                 var stillInstalled = !result.Success && await _winget.IsInstalledAsync(app.Id);
                 AddHistory("Desinstalación", app.Name, app.Id, result.Success ? "Correcto" : "Error", result.Success ? app.Version : ShortDetails(result.Output) + (stillInstalled ? " · Sigue instalado" : ""));
             }
@@ -553,6 +560,7 @@ public partial class MainWindow : Window
         finally { SetBusy(false); }
         await RefreshInstalledAsync();
         await RefreshCatalogStatusAsync();
+        StatusText.Text = $"{Plural(removed, "programa desinstalado", "programas desinstalados")}." + (notRemoved.Count > 0 ? $" Siguen instalados: {string.Join(", ", notRemoved)}." : "");
     }
 
     private void SoftwareTile_Click(object sender, RoutedEventArgs e)
@@ -624,7 +632,7 @@ public partial class MainWindow : Window
         SetBusy(true, $"Desinstalando {item.Name}…"); ProgressBar.IsIndeterminate = true;
         try
         {
-            var result = await _winget.UninstallAsync(item.Id, true);
+            var result = await UninstallWithHelpAsync(item.Name, 1, x => item.Status = x, item.Id, item.Name);
             _log.AppendLine(result.Output);
             AddHistory("Desinstalación", item.Name, item.Id, result.Success ? "Correcto" : "Error", result.Success ? "Desde menú contextual" : ShortDetails(result.Output));
             var stillInstalled = !result.Success && await _winget.IsInstalledAsync(item.Id);
@@ -829,14 +837,19 @@ public partial class MainWindow : Window
     private bool FilterInstalled(object obj)
     {
         if (obj is not InstalledPackage item) return false; var text = InstalledFilterTextBox?.Text?.Trim() ?? "";
+        var kind = InstalledKindComboBox?.SelectedIndex ?? 0;
+        if (kind == 1 && item.Level.Length == 0 || kind == 2 && item.Level != WindowsApps.Expendable) return false;
         return text.Length == 0 || item.Name.Contains(text, StringComparison.OrdinalIgnoreCase) || item.Id.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
+
+    private void InstalledKind_SelectionChanged(object sender, SelectionChangedEventArgs e) => InstalledView?.Refresh();
 
     private async void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.Source != MainTabs) return; // los desplegables y listas interiores también emiten este evento
         NavList.SelectedItem = NavList.Items.OfType<ListBoxItem>().FirstOrDefault(x => x.Uid == MainTabs.SelectedIndex.ToString());
-        if (!IsLoaded || _busy || MainTabs.SelectedIndex != 3 || _installedLoaded) return;
+        if (!IsLoaded || MainTabs.SelectedIndex != 3 || _installedLoaded) return;
+        if (_busy) { _installedWaiting = true; return; } // al arrancar se buscan actualizaciones: se carga al terminar
         await RefreshInstalledAsync();
     }
 
@@ -907,6 +920,11 @@ public partial class MainWindow : Window
         if (TweakFavoritesOnlyCheckBox.IsChecked == true) RefreshTweakView();
     }
 
+    private void TweakDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TweakOption tweak }) Dialogs.ShowText(this, _tweaks.Describe(tweak.Id), tweak.Name);
+    }
+
     private void TweakExportButton_Click(object sender, RoutedEventArgs e)
     {
         var ids = TweakOptions.Where(x => x.IsOn).Select(x => x.Id).ToList();
@@ -967,6 +985,7 @@ public partial class MainWindow : Window
         if (!Dialogs.Confirm(this, message, lines.Count == 1 ? "¿Aplicar 1 cambio?" : $"¿Aplicar {lines.Count} cambios?", "Aplicar")) return;
 
         var restart = apply.Concat(restore).Any(x => x.RequiresRestart);
+        var explorer = false;
         SetBusy(true, "Aplicando cambios…"); ProgressBar.IsIndeterminate = true;
         try
         {
@@ -977,8 +996,11 @@ public partial class MainWindow : Window
             RefreshTweakView();
             StatusText.Text = $"{r.Ok} cambios aplicados." + (restart && r.Ok > 0 ? " Reinicia Windows para completarlos." : "");
             if (r.Failed > 0) Dialogs.Info(this, r.Details, r.Failed == 1 ? "1 cambio no se ha podido aplicar" : $"{r.Failed} cambios no se han podido aplicar");
+            explorer = r.Ok > 0 && apply.Concat(restore).Any(_tweaks.NeedsExplorerRestart);
         }
         finally { ProgressBar.IsIndeterminate = false; SetBusy(false); }
+        if (explorer && Dialogs.Confirm(this, "Algunos cambios no se ven hasta reiniciar el Explorador. Se cerrarán sus ventanas y la barra de tareas desaparecerá unos segundos.", "¿Reiniciar el Explorador ahora?", "Reiniciar"))
+            StatusText.Text = (await _improvements.RestartExplorerAsync()).Message;
     }
 
     private async void CreateRestorePointButton_Click(object sender, RoutedEventArgs e)
@@ -1314,6 +1336,12 @@ public partial class MainWindow : Window
         UpdateBannerButton.IsEnabled = !busy; AllPacksButton.IsEnabled = !busy; BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; SecurityProfileButton.IsEnabled = !busy; ProtonProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
         InstalledGrid.IsEnabled = !busy; RefreshInstalledButton.IsEnabled = !busy; InstalledFilterTextBox.IsEnabled = !busy;
         if (text is not null) StatusText.Text = text; UpdateCounters(); UpdateInstallCounter(); UpdateUninstallCounter();
+        if (!busy && _installedWaiting) Dispatcher.BeginInvoke(async () =>
+        {
+            if (_busy) return; // ha empezado otra operación: se reintenta cuando termine
+            _installedWaiting = false;
+            if (MainTabs.SelectedIndex == 3 && !_installedLoaded) await RefreshInstalledAsync();
+        });
     }
 
     private void LogButton_Click(object sender, RoutedEventArgs e)

@@ -2,20 +2,44 @@
 
 Gestor visual de WinGet con tweaks reversibles y herramientas de mantenimiento para Windows 11, con tema claro y oscuro.
 
-## Instalar
+## Tres formas de usarlo
 
-1. Descarga `WinGetbydecybersec-setup.exe` desde [Releases](https://github.com/decybersecdotcom/DecyberTools/releases).
+| | Para quién | Se actualiza |
+|---|---|---|
+| **1. Instalador** | Uso habitual en tu equipo | Sola, con un botón |
+| **2. ZIP portable** | Llevarlo en un USB o no instalar nada | Descargando el ZIP nuevo |
+| **3. Lanzador de PowerShell** | Abrirlo en cualquier PC con una línea | Siempre abre la última versión |
+
+### 1. Instalador
+
+1. Descarga `WinGetbydecybersec-setup.exe` desde [Releases](https://github.com/decybersecdotcom/DecyberTools/releases/latest).
 2. Ábrelo y acepta el permiso de administrador. Como aún no lleva firma digital, Windows puede avisar: pulsa **Más información** y **Ejecutar de todas formas**.
-3. Abre Decyber Tools desde el menú Inicio. Si falta .NET Desktop Runtime 10, la aplicación ofrece instalarlo.
+3. Abre Decyber Tools desde el menú Inicio.
 
-Sin instalar: descarga `WinGetbydecybersec-portable.zip`, extráelo entero y abre `DecyberTools.exe`.
+### 2. ZIP portable
+
+Descarga `WinGetbydecybersec-portable.zip` desde [Releases](https://github.com/decybersecdotcom/DecyberTools/releases/latest), extráelo entero y abre `DecyberTools.exe`.
+
+### 3. Lanzador de PowerShell
+
+Abre PowerShell o Terminal, pega esta línea y pulsa Intro:
+
+```powershell
+irm https://raw.githubusercontent.com/decybersecdotcom/DecyberTools/main/run.ps1 | iex
+```
+
+Descarga el ZIP portable de la última versión publicada, comprueba que su SHA-256 es el publicado y lo abre. No instala la aplicación ni pide administrador. Guarda la copia en `%LOCALAPPDATA%\DecyberTools\portable` para no descargarla cada vez; para quitarla, borra esa carpeta. Puedes leer antes lo que hace en [`run.ps1`](run.ps1).
+
+En los tres casos hace falta .NET Desktop Runtime 10: si no está, la aplicación ofrece instalarlo.
 
 El historial de cambios está en `CAMBIOS.md`.
 
 ## Novedades principales
 
 - Secciones: Inicio, Actualizaciones, Instalar, Instaladas, Tweaks, Rendimiento, Reparar, Actividad y Ajustes.
-- 159 tweaks organizados por categorías: Privacidad, Telemetría, Anuncios, Explorador, Inicio, Barra de tareas, Edge, Gaming, Rendimiento, Windows Update, Red, IA/Copilot/Recall, Permisos y Sistema.
+- Catálogo agrupado por categorías, con el icono original de cada programa.
+- 183 tweaks organizados por categorías: Privacidad, Telemetría, Anuncios, Explorador, Inicio, Barra de tareas, Ratón y teclado, Edge, Gaming, Rendimiento, Windows Update, Red, IA/Copilot/Recall, Permisos y Sistema. Cada uno enseña qué valor cambia.
+- Aplicaciones que vienen con Windows, señaladas como prescindibles, opcionales o necesarias.
 - Tarjetas de resumen y panel de detalle para los tweaks.
 - Estados y niveles de riesgo con colores.
 - Menú contextual de catálogo para Instalar / Desinstalar.

@@ -36,8 +36,16 @@ La V0.9 fue el primer paquete con el nombre Decyber Tools. La numeración contin
 - 14 programas del catálogo ya no existían con ese identificador en WinGet: seis se han corregido, cuatro se instalan desde Microsoft Store (MusicBee, Avast, AVG y Avira) y cuatro enlazan a su web oficial (FileZilla, Eclipse IDE, Spybot y CDBurnerXP).
 - La aplicación busca en GitHub versiones nuevas de sí misma, las descarga y se actualiza con un botón. Se puede desactivar en Ajustes.
 - Packs: nuevo "Seguridad", y "Redes" y "Multimedia" ampliados.
+- Desinstalar: si el programa está abierto ofrece cerrarlo, si WinGet falla ofrece su propio desinstalador y avisa cuando sigue instalado. También al actualizar programas que cambian de tipo de instalador, como Proton Pass.
 - Categoría y pack "Proton": Mail, VPN, Pass, Authenticator, Drive y Meet. Mail Bridge y Lumo están en la categoría.
 - Cortafuegos en el catálogo: Portmaster, simplewall, TinyWall (web oficial) y acceso al de Windows. El pack los muestra sin marcarlos, porque conviene usar solo uno.
+- Cada programa muestra su icono original, en el catálogo, en Instaladas y en Actualizaciones. La letra queda solo para los que no tienen.
+- El catálogo se ve agrupado por categorías.
+- Instaladas: filtros "Vienen con Windows" y "Prescindibles", con una nota de para qué sirve cada una. Las necesarias, como la Store, WinGet o Seguridad de Windows, no se pueden desinstalar desde aquí.
+- 24 tweaks nuevos: IA de Paint, Bloc de notas, Office, Edge y Chrome; extras de Brave; menú clásico del botón derecho; Galería e Inicio del Explorador; barra de tareas sin agrupar; aceleración del ratón; teclas especiales, y otros.
+- Cada tweak enseña qué valor del Registro cambia, el actual y el original. Si hace falta reiniciar el Explorador, se ofrece al terminar.
+- Lanzador `run.ps1`: abre la última versión con una línea de PowerShell, sin instalarla.
+- Instaladas se quedaba vacía si se entraba mientras la aplicación buscaba actualizaciones al arrancar.
 
 ## V0.9 (primer paquete público)
 

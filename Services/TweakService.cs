@@ -12,7 +12,10 @@ public sealed class TweakService
     private string BackupPath => Path.Combine(_folder, "tweaks-backup.json");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    private sealed record RegAction(string Hive, string Path, string Name, int Value);
+    private sealed record RegAction(string Hive, string Path, string Name, int Value, string? Text = null)
+    {
+        public object Expected => Text is null ? Value : Text;
+    }
     private sealed record Def(string Id, string Category, string Name, string Description, string Risk, string Scope, bool Admin, bool Restart, RegAction[] Actions);
 
     private readonly List<Def> _defs =
@@ -222,9 +225,35 @@ public sealed class TweakService
         new("net3-llmnr", "Red", "Desactivar LLMNR", "Desactivar LLMNR", "Avanzado", "Equipo", true, true, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient", "EnableMulticast", 0)]),
         new("net3-ncsi", "Red", "Desactivar sondeo activo NCSI", "Desactivar sondeo activo NCSI", "Avanzado", "Equipo", true, true, [A("HKLM", @"SYSTEM\CurrentControlSet\Services\NlaSvc\Parameters\Internet", "EnableActiveProbing", 0)]),
         new("game3-dvr", "Gaming", "Desactivar Game DVR", "Desactivar Game DVR", "Recomendado", "Usuario", false, true, [A("HKCU", @"System\GameConfigStore", "GameDVR_Enabled", 0)]),
+        // Valores documentados por Win11Debloat (MIT). Ver SOURCES.md.
+        new("ai-paint", "IA / Copilot / Recall", "Quitar las funciones de IA de Paint", "Cocreator, relleno y borrado generativos, creador de imágenes y quitar fondo", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableCocreator", 1), A("HKLM", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableGenerativeFill", 1), A("HKLM", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableImageCreator", 1), A("HKLM", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableGenerativeErase", 1), A("HKLM", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableRemoveBackground", 1)]),
+        new("ai-notepad", "IA / Copilot / Recall", "Quitar la IA del Bloc de notas", "Oculta reescribir, resumir y el resto de funciones de Copilot", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\WindowsNotepad", "DisableAIFeatures", 1)]),
+        new("ai-office", "IA / Copilot / Recall", "Desactivar Copilot en Office", "Word, Excel, PowerPoint y OneNote de este usuario", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Office\16.0\Word\Options", "EnableCopilot", 0), A("HKCU", @"Software\Microsoft\Office\16.0\Excel\Options", "EnableCopilot", 0), A("HKCU", @"Software\Microsoft\Office\16.0\PowerPoint\Options", "Enable Copilot in Settings", 0), A("HKCU", @"Software\Microsoft\Office\16.0\OneNote\Options\Copilot", "CopilotEnabled", 0), A("HKCU", @"Software\Microsoft\Office\16.0\OneNote\Options\Copilot", "CopilotNotebooksEnabled", 0), A("HKCU", @"Software\Microsoft\Office\16.0\OneNote\Options\Copilot", "CopilotSkittleEnabled", 0)]),
+        new("ai-edge", "IA / Copilot / Recall", "Desactivar la IA de Edge", "Copilot no lee las páginas ni el historial. Edge mostrará que lo administra una organización", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "CopilotPageContext", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "CopilotCDPPageContext", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "Microsoft365CopilotChatIconEnabled", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "EdgeHistoryAISearchEnabled", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "ComposeInlineEnabled", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "GenAILocalFoundationalModelSettings", 1), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "NewTabPageBingChatEnabled", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "BuiltInAIAPIsEnabled", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Edge", "AIGenThemesEnabled", 0)]),
+        new("ai-chrome", "IA / Copilot / Recall", "Desactivar la IA de Chrome", "Gemini, escritura asistida e historial con IA. Chrome mostrará que lo administra una organización", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "GeminiSettings", 1), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "AIModeSettings", 1), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "GenAILocalFoundationalModelSettings", 1), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "HelpMeWriteSettings", 2), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "HistorySearchSettings", 2), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "TabCompareSettings", 2), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "CreateThemesSettings", 2), A("HKLM", @"SOFTWARE\Policies\Google\Chrome", "DevToolsGenAiSettings", 2)]),
+        new("brave-extras", "Privacidad", "Quitar los extras de Brave", "Cartera, VPN, recompensas, noticias, Talk y Leo. Brave mostrará que lo administra una organización", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\BraveSoftware\Brave", "BraveWalletDisabled", 1), A("HKLM", @"SOFTWARE\Policies\BraveSoftware\Brave", "BraveVPNDisabled", 1), A("HKLM", @"SOFTWARE\Policies\BraveSoftware\Brave", "BraveRewardsDisabled", 1), A("HKLM", @"SOFTWARE\Policies\BraveSoftware\Brave", "BraveNewsDisabled", 1), A("HKLM", @"SOFTWARE\Policies\BraveSoftware\Brave", "BraveTalkDisabled", 1), A("HKLM", @"SOFTWARE\Policies\BraveSoftware\Brave", "BraveAIChatEnabled", 0)]),
+        new("ads-settings365", "Anuncios y sugerencias", "Quitar los anuncios de Microsoft 365 en Configuración", "", "Recomendado", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableConsumerAccountStateContent", 1)]),
+        new("ads-storesearch", "Anuncios y sugerencias", "No sugerir aplicaciones de la Store al buscar", "Afecta al buscador del menú Inicio", "Recomendado", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsStoreSuggestionsEnabled", 0)]),
+        new("ads-desktopspotlight", "Anuncios y sugerencias", "Quitar Contenido destacado del escritorio", "Retira la opción de fondo que cambia sola y su icono de información", "Opcional", "Usuario", true, false, [A("HKCU", @"Software\Policies\Microsoft\Windows\CloudContent", "DisableSpotlightCollectionOnDesktop", 1)]),
+        new("search-cloud", "Privacidad", "No buscar en la nube desde Windows", "El buscador deja de mirar en OneDrive, Outlook y SharePoint", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "AllowCloudSearch", 0)]),
+        new("explorer-classicmenu", "Explorador e interfaz", "Menú clásico con el botón derecho", "Muestra todas las opciones sin pasar por «Mostrar más opciones»", "Opcional", "Usuario", false, false, [T("HKCU", @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", "")]),
+        new("explorer-gallery", "Explorador e interfaz", "Ocultar Galería en el Explorador", "", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "System.IsPinnedToNameSpaceTree", 0)]),
+        new("explorer-home", "Explorador e interfaz", "Ocultar Inicio en el Explorador", "Combínalo con «Abrir Explorador en Este equipo»", "Opcional", "Usuario", false, false, [T("HKCU", @"Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "", "CLSID_MSGraphHomeFolder"), A("HKCU", @"Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "System.IsPinnedToNameSpaceTree", 0)]),
+        new("explorer-prelaunch", "Explorador e interfaz", "No precargar el Explorador", "Ahorra memoria; la primera ventana puede tardar algo más en abrirse", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShouldPrelaunchFileExplorer", 0)]),
+        new("ui-snapassist", "Explorador e interfaz", "No sugerir qué ventana acoplar al lado", "", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "SnapAssist", 0)]),
+        new("taskbar-lastactive", "Barra de tareas", "Un clic abre la última ventana usada", "En lugar de mostrar las miniaturas de todas las ventanas del programa", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "LastActiveClick", 1)]),
+        new("taskbar-nevercombine", "Barra de tareas", "No agrupar ventanas y mostrar su nombre", "En todas las pantallas", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarGlomLevel", 2), A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "MMTaskbarGlomLevel", 2)]),
+        new("start-phonelink", "Inicio", "Quitar Enlace Móvil del menú Inicio", "", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe", "IsEnabled", 0)]),
+        new("input-mouseaccel", "Ratón y teclado", "Desactivar la aceleración del ratón", "El puntero recorre siempre la misma distancia. Se nota al volver a iniciar sesión", "Opcional", "Usuario", false, true, [T("HKCU", @"Control Panel\Mouse", "MouseSpeed", "0"), T("HKCU", @"Control Panel\Mouse", "MouseThreshold1", "0"), T("HKCU", @"Control Panel\Mouse", "MouseThreshold2", "0")]),
+        new("input-stickykeys", "Ratón y teclado", "No ofrecer teclas especiales al pulsar Mayús cinco veces", "Se nota al volver a iniciar sesión", "Opcional", "Usuario", false, true, [T("HKCU", @"Control Panel\Accessibility\StickyKeys", "Flags", "506")]),
+        new("system-standbynet", "Sistema", "Sin red en suspensión", "Evita que un portátil gaste batería conectado mientras duerme", "Opcional", "Equipo", true, true, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9", "ACSettingIndex", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9", "DCSettingIndex", 0)]),
+        new("system-deviceapps", "Sistema", "No descargar programas de fabricantes al conectar dispositivos", "Por ejemplo, los de ratones y teclados. Los controladores se siguen instalando", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows\Device Metadata", "PreventDeviceMetadataFromNetwork", 1)]),
+        new("system-wpbt", "Sistema", "Bloquear programas que instala la placa base", "Algunos fabricantes reinstalan su software desde la BIOS en cada arranque", "Avanzado", "Equipo", true, true, [A("HKLM", @"SYSTEM\CurrentControlSet\Control\Session Manager", "DisableWpbtExecution", 1)]),
+        new("wu-asap", "Windows Update", "No recibir novedades antes que el resto", "Desactiva «Obtener las últimas actualizaciones en cuanto estén disponibles»", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", "IsContinuousInnovationOptedIn", 0)]),
     ];
 
     private static RegAction A(string hive, string path, string name, int value) => new(hive, path, name, value);
+    private static RegAction T(string hive, string path, string name, string text) => new(hive, path, name, 0, text);
 
     private readonly Dictionary<string, Def> _unique = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _aliases = new(StringComparer.OrdinalIgnoreCase);
@@ -236,7 +265,7 @@ public sealed class TweakService
         var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var d in _defs)
         {
-            var signature = string.Join("|", d.Actions.Select(a => $"{ValueKey(a.Hive, a.Path, a.Name)}={a.Value}").Order(StringComparer.OrdinalIgnoreCase));
+            var signature = string.Join("|", d.Actions.Select(a => $"{ValueKey(a.Hive, a.Path, a.Name)}={a.Expected}").Order(StringComparer.OrdinalIgnoreCase));
             if (seen.TryAdd(signature, d.Id)) _unique[d.Id] = d;
             else _aliases[d.Id] = seen[signature];
         }
@@ -273,10 +302,39 @@ public sealed class TweakService
         }
     }
 
-    private static (bool Supported, string Status, string Note) GetCompatibility(Def d)
-        => d.Id.Equals("ai-copilot", StringComparison.OrdinalIgnoreCase)
-            ? (false, "Obsoleto", "Microsoft ha retirado esta directiva; ya no tiene efecto.")
-            : (true, "", "");
+    private static (bool Supported, string Status, string Note) GetCompatibility(Def d) => d.Id switch
+    {
+        "ai-copilot" => (false, "Obsoleto", "Microsoft ha retirado esta directiva; ya no tiene efecto."),
+        // Si ya está aplicado se deja disponible, para poder restaurarlo.
+        "ai-chrome" when !IsApplied(d) && !HasApp("chrome.exe") => (false, "No disponible", "Chrome no está instalado."),
+        "brave-extras" when !IsApplied(d) && !HasApp("brave.exe") => (false, "No disponible", "Brave no está instalado."),
+        _ => (true, "", "")
+    };
+
+    private static bool HasApp(string exe)
+    {
+        const string path = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
+        using var machine = Registry.LocalMachine.OpenSubKey(path + exe);
+        using var user = Registry.CurrentUser.OpenSubKey(path + exe);
+        return machine is not null || user is not null;
+    }
+
+    /// <summary>Qué escribe el ajuste exactamente, con el valor de ahora y el que había antes de aplicarlo.</summary>
+    public string Describe(string id)
+    {
+        var originals = Originals(LoadBackup());
+        static string Show(object? value) => value switch { null => "no existe", "" => "(vacío)", _ => value.ToString()! };
+        return string.Join(Environment.NewLine + Environment.NewLine, _unique[id].Actions.Select(a =>
+        {
+            var lines = new List<string> { $@"{a.Hive}\{a.Path}", $"  Valor:     {(a.Name.Length == 0 ? "(Predeterminado)" : a.Name)}", $"  Ahora:     {Show(ReadValue(a))}", $"  Activado:  {Show(a.Expected)}" };
+            if (originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original)) lines.Add($"  Original:  {(original.Existed ? Show(original.Value) : "no existía")}");
+            return string.Join(Environment.NewLine, lines);
+        }));
+    }
+
+    /// <summary>El Explorador y la barra de tareas leen estos ajustes al arrancar.</summary>
+    public bool NeedsExplorerRestart(TweakOption option) => !option.RequiresRestart && _unique[option.Id].Actions.Any(a =>
+        a.Path.Contains(@"\CurrentVersion\Explorer", StringComparison.OrdinalIgnoreCase) || a.Path.Contains(@"\CLSID\", StringComparison.OrdinalIgnoreCase) || a.Path.Contains(@"\CurrentVersion\Start\", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Aplica y restaura ajustes en una sola operación. Los valores de equipo se escriben con una única
@@ -298,7 +356,7 @@ public sealed class TweakService
                 if (d.Actions.FirstOrDefault(a => HasForeignType(a)) is { } foreign) throw new InvalidOperationException($"{foreign.Name} tiene un tipo de dato inesperado y no se modifica.");
                 SaveOriginalIfNeeded(backup, d);
                 SaveBackup(backup); // antes de escribir: si algo se interrumpe, el original no se pierde
-                foreach (var a in d.Actions.Where(a => !NeedsAdmin(a))) WriteValue(a, a.Value);
+                foreach (var a in d.Actions.Where(a => !NeedsAdmin(a))) WriteValue(a, a.Expected);
                 for (var i = 0; i < d.Actions.Length; i++) if (NeedsAdmin(d.Actions[i])) tokens.Add($"{d.Id}#{i}={d.Actions[i].Value}");
             }
             catch (Exception ex) { errors[option] = Explain(ex); }
@@ -314,8 +372,8 @@ public sealed class TweakService
                 {
                     var a = d.Actions[i];
                     if (!originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original)) throw new InvalidOperationException("no hay copia del valor original.");
-                    if (original.Existed && original.Dword is null) throw new InvalidOperationException($"el valor original de {a.Name} no era numérico y no se puede restaurar.");
-                    if (!NeedsAdmin(a)) WriteValue(a, original.Existed ? original.Dword : null);
+                    if (original.Existed && (original.Value is null || NeedsAdmin(a) && original.Dword is null)) throw new InvalidOperationException($"el valor original de {a.Name} es de un tipo que no se puede restaurar.");
+                    if (!NeedsAdmin(a)) WriteValue(a, original.Existed ? original.Value : null);
                     else tokens.Add($"{d.Id}#{i}={(original.Existed ? original.Dword.ToString() : "-")}");
                 }
             }
@@ -333,7 +391,7 @@ public sealed class TweakService
         foreach (var option in restore)
         {
             var d = _unique[option.Id];
-            if (!errors.ContainsKey(option) && !d.Actions.All(a => originals[ValueKey(a.Hive, a.Path, a.Name)] is var o && ReadDword(a) == (o.Existed ? o.Dword : null)))
+            if (!errors.ContainsKey(option) && !d.Actions.All(a => originals[ValueKey(a.Hive, a.Path, a.Name)] is var o && Equals(ReadValue(a), o.Existed ? o.Value : null)))
                 errors[option] = elevationError ?? "Windows no ha aceptado el cambio.";
             if (errors.ContainsKey(option)) continue;
             ok++;
@@ -396,7 +454,7 @@ public sealed class TweakService
         catch (Exception ex) { return (false, ex.Message); }
     }
 
-    private static bool IsApplied(Def d) => d.Actions.All(a => ReadDword(a) == a.Value);
+    private static bool IsApplied(Def d) => d.Actions.All(a => Equals(ReadValue(a), a.Expected));
 
     /// <summary>Valores de equipo y directivas del usuario: Windows solo deja que un administrador escriba en ellas.</summary>
     private static bool NeedsAdmin(RegAction a) => a.Hive == "HKLM"
@@ -406,14 +464,20 @@ public sealed class TweakService
     private static RegistryKey Root(string hive) => hive == "HKLM" ? Registry.LocalMachine : Registry.CurrentUser;
     private static object? ReadValue(RegAction a) { using var key = Root(a.Hive).OpenSubKey(a.Path); return key?.GetValue(a.Name); }
     private static int? ReadDword(RegAction a) => ReadValue(a) as int?;
-    private static bool HasForeignType(RegAction a) => ReadValue(a) is not (null or int);
+    private static bool HasForeignType(RegAction a) => ReadValue(a) is { } value && value.GetType() != a.Expected.GetType();
 
-    /// <summary>Escribe un DWORD, o elimina el valor si es null.</summary>
-    private static void WriteValue(RegAction a, int? value) => WriteValue(Root(a.Hive), a, value);
-    private static void WriteValue(RegistryKey root, RegAction a, int? value)
+    /// <summary>Escribe un número o un texto, o elimina el valor si es null.</summary>
+    private static void WriteValue(RegAction a, object? value) => WriteValue(Root(a.Hive), a, value);
+    private static void WriteValue(RegistryKey root, RegAction a, object? value)
     {
-        if (value is int number) { using var key = root.CreateSubKey(a.Path, true); key.SetValue(a.Name, number, RegistryValueKind.DWord); }
-        else { using var key = root.OpenSubKey(a.Path, true); key?.DeleteValue(a.Name, false); }
+        if (value is not null) { using var key = root.CreateSubKey(a.Path, true); key.SetValue(a.Name, value, value is int ? RegistryValueKind.DWord : RegistryValueKind.String); return; }
+        using (var key = root.OpenSubKey(a.Path, true)) key?.DeleteValue(a.Name, false);
+        // Una clase vacía del usuario taparía la de Windows: al restaurar tiene que desaparecer entera.
+        for (var path = a.Path; path.Contains(@"\CLSID\{", StringComparison.OrdinalIgnoreCase); path = path[..path.LastIndexOf('\\')])
+        {
+            using (var key = root.OpenSubKey(path)) { if (key is null) continue; if (key.ValueCount > 0 || key.SubKeyCount > 0) break; }
+            root.DeleteSubKey(path, false);
+        }
     }
 
     // ---- Parte elevada -------------------------------------------------------------------------
@@ -487,7 +551,7 @@ public sealed class TweakService
     {
         var known = Originals(backup);
         var missing = d.Actions.Where(a => !known.ContainsKey(ValueKey(a.Hive, a.Path, a.Name)))
-            .Select(a => new RegistryBackup { Hive = a.Hive, Path = a.Path, Name = a.Name, Existed = ReadValue(a) is not null, Dword = ReadDword(a) }).ToList();
+            .Select(a => new RegistryBackup { Hive = a.Hive, Path = a.Path, Name = a.Name, Existed = ReadValue(a) is not null, Dword = ReadDword(a), Text = ReadValue(a) as string }).ToList();
         if (missing.Count == 0) return;
         if (backup.TryGetValue(d.Id, out var list)) list.AddRange(missing); else backup[d.Id] = missing;
     }
@@ -509,6 +573,7 @@ public sealed class TweakService
     public sealed class RegistryBackup
     {
         public string Hive { get; set; } = ""; public string Path { get; set; } = ""; public string Name { get; set; } = "";
-        public bool Existed { get; set; } public int? Dword { get; set; }
+        public bool Existed { get; set; } public int? Dword { get; set; } public string? Text { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore] public object? Value => Dword is { } number ? number : Text;
     }
 }

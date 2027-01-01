@@ -25,5 +25,6 @@
     <!-- El lanzador se compila aparte, con .NET Framework (ver GENERAR-EXE.ps1). -->
     <Compile Remove="Lanzador\**" />
     <Resource Include="Assets\DecyberTools.ico" />
+    <Resource Include="Assets\Apps\*.png;Assets\Apps\iconos.txt" />
   </ItemGroup>
 </Project>
