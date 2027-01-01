@@ -5,6 +5,7 @@
 - De 12 pestañas a 9 secciones agrupadas. Cola e Historial pasan a Actividad; Mejoras y Optimización, a Rendimiento; Ayuda, a Ajustes.
 - Inicio muestra datos reales del equipo en lugar de textos fijos.
 - Los tweaks usan interruptores. Los cambios quedan pendientes hasta pulsar Aplicar, también para restaurar.
+- Al elegir un pack en Instalar se ven solo sus programas; "Todo" vuelve al catálogo completo.
 - Diálogos propios en lugar de los de Windows clásico.
 
 ## Instalaciones y actualizaciones
@@ -25,3 +26,4 @@
 - Desinstalar programas que no proceden de WinGet fallaba siempre.
 - Las columnas Versión del catálogo y de la búsqueda salían vacías.
 - Reiniciar Explorer lo dejaba abierto con permisos de administrador.
+- Crear un punto de restauración decía "creado" aunque Windows no creara ninguno (solo admite uno cada 24 horas). Si la Protección del sistema está desactivada, ahora ofrece activarla.

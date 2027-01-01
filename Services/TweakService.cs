@@ -353,18 +353,44 @@ public sealed class TweakService
     private static string Explain(Exception ex) => ex is UnauthorizedAccessException or System.Security.SecurityException
         ? "Windows protege esta clave del Registro y no deja cambiarla." : ex.Message;
 
-    public async Task<(bool Success, string Message)> CreateRestorePointAsync()
+    public enum RestoreProtection { Available, Off, BlockedByPolicy }
+
+    public static RestoreProtection GetRestoreProtection()
+    {
+        using var policy = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore");
+        if (policy?.GetValue("DisableSR") is 1) return RestoreProtection.BlockedByPolicy;
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore");
+        return key?.GetValue("RPSessionInterval") is 0 ? RestoreProtection.Off : RestoreProtection.Available;
+    }
+
+    /// <summary>
+    /// Códigos: 0 creado, 2 error al crear, 3 no se creó ninguno nuevo, 4 error al activar la protección.
+    /// Checkpoint-Computer termina bien aunque no cree nada (Windows solo admite uno cada 24 horas), así que se compara el último número.
+    /// </summary>
+    internal static string RestorePointScript(bool enableProtection) =>
+        "$ErrorActionPreference='Stop';"
+        + (enableProtection ? "try{Enable-ComputerRestore -Drive ($env:SystemDrive+'\\')}catch{exit 4};" : "")
+        + "function Last{$p=Get-ComputerRestorePoint|Sort-Object SequenceNumber|Select-Object -Last 1;if($p){$p.SequenceNumber}else{0}};"
+        + "try{$a=Last;Checkpoint-Computer -Description 'Decyber Tools' -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue;if((Last) -eq $a){exit 3};exit 0}catch{exit 2}";
+
+    public async Task<(bool Success, string Message)> CreateRestorePointAsync(bool enableProtection = false)
     {
         try
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
-                Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'Decyber Tools' -RestorePointType 'MODIFY_SETTINGS'\"",
-                UseShellExecute = true, Verb = "runas"
+                FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -Command \"{RestorePointScript(enableProtection)}\"",
+                UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden
             };
             using var p = Process.Start(psi)!; await p.WaitForExitAsync();
-            return p.ExitCode == 0 ? (true, "Punto de restauración creado.") : (false, $"Windows devolvió el código {p.ExitCode}. Es posible que Protección del sistema esté desactivada.");
+            return p.ExitCode switch
+            {
+                0 => (true, "Punto de restauración creado."),
+                3 => (false, "No se ha creado uno nuevo. Windows solo admite un punto cada 24 horas: si ya hay uno de hoy, puedes usar ese."),
+                4 => (false, "No se pudo activar la Protección del sistema. Actívala a mano: busca «Crear un punto de restauración» en el menú Inicio."),
+                _ => (false, "Windows no pudo crear el punto de restauración. Comprueba que la unidad del sistema tenga espacio libre y que la Protección del sistema esté activada.")
+            };
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return (false, "Operación cancelada en UAC."); }
         catch (Exception ex) { return (false, ex.Message); }

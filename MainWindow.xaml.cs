@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly HashSet<string> _ignoredUpdateApps;
     private readonly HashSet<string> _ignoredUpdateVersions;
     private bool _queuePaused;
+    private HashSet<string>? _pack;
     private bool _queueCancelled;
 
     public ObservableCollection<PackageUpdate> Updates { get; } = new();
@@ -436,12 +437,35 @@ public partial class MainWindow : Window
         finally { ProgressBar.IsIndeterminate = false; SetBusy(false); }
     }
 
-    private void BasicProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile("Google.Chrome", "7zip.7zip", "VideoLAN.VLC", "voidtools.Everything", "Microsoft.PowerToys");
-    private void TechProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile("7zip.7zip", "Notepad++.Notepad++", "Microsoft.PowerToys", "Git.Git", "Microsoft.VisualStudioCode", "PuTTY.PuTTY", "WinSCP.WinSCP", "Rufus.Rufus", "Ventoy.Ventoy");
-    private void NetworkProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile("PuTTY.PuTTY", "WinSCP.WinSCP", "WiresharkFoundation.Wireshark", "Microsoft.PowerToys");
-    private void MediaProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile("VideoLAN.VLC", "OBSProject.OBSStudio", "Spotify.Spotify", "Discord.Discord", "Telegram.TelegramDesktop");
+    private void BasicProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(BasicProfileButton, "Google.Chrome", "7zip.7zip", "VideoLAN.VLC", "voidtools.Everything", "Microsoft.PowerToys");
+    private void TechProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(TechProfileButton, "7zip.7zip", "Notepad++.Notepad++", "Microsoft.PowerToys", "Git.Git", "Microsoft.VisualStudioCode", "PuTTY.PuTTY", "WinSCP.WinSCP", "Rufus.Rufus", "Ventoy.Ventoy");
+    private void NetworkProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(NetworkProfileButton, "PuTTY.PuTTY", "WinSCP.WinSCP", "WiresharkFoundation.Wireshark", "Microsoft.PowerToys");
+    private void MediaProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(MediaProfileButton, "VideoLAN.VLC", "OBSProject.OBSStudio", "Spotify.Spotify", "Discord.Discord", "Telegram.TelegramDesktop");
     private void ClearProfileButton_Click(object sender, RoutedEventArgs e) { foreach (var item in Catalog) item.IsSelected = false; foreach (var item in SearchResults) item.IsSelected = false; StatusText.Text = "Selección vaciada."; UpdateInstallCounter(); }
-    private void ApplyProfile(params string[] ids) { var wanted = ids.ToHashSet(StringComparer.OrdinalIgnoreCase); foreach (var item in Catalog) item.IsSelected = item.Status != "Instalado" && item.Status != "Protegido" && wanted.Contains(item.Id); StatusText.Text = $"Perfil aplicado: {Catalog.Count(x => x.IsSelected)} aplicaciones seleccionadas."; UpdateInstallCounter(); }
+    private void AllPacksButton_Click(object sender, RoutedEventArgs e) => ShowPack(AllPacksButton, null);
+
+    /// <summary>Muestra solo los programas del pack y marca los que faltan. Pulsar el pack activo vuelve al catálogo completo.</summary>
+    private void ApplyProfile(ToggleButton button, params string[] ids)
+    {
+        if (button.IsChecked != true) { ShowPack(AllPacksButton, null); return; }
+        if (SearchResults.Count > 0) { SearchResults.Clear(); SearchResultsPanel.Visibility = Visibility.Collapsed; }
+        CatalogFilterTextBox.Clear();
+        CategoryComboBox.SelectedIndex = 0;
+        var wanted = ids.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in Catalog) item.IsSelected = item.CanInstall && wanted.Contains(item.Id);
+        ShowPack(button, wanted);
+        var installed = Catalog.Count(x => wanted.Contains(x.Id) && !x.CanInstall);
+        StatusText.Text = $"{button.Content}: {Plural(wanted.Count, "programa", "programas")}, {Plural(installed, "ya instalado", "ya instalados")}, {Plural(wanted.Count - installed, "seleccionado", "seleccionados")}.";
+        UpdateInstallCounter();
+    }
+
+    private void ShowPack(ToggleButton active, HashSet<string>? ids)
+    {
+        _pack = ids;
+        foreach (var button in new[] { AllPacksButton, BasicProfileButton, TechProfileButton, NetworkProfileButton, MediaProfileButton }) button.IsChecked = button == active;
+        CatalogView.Refresh();
+    }
+
 
     private async void WingetSearchButton_Click(object sender, RoutedEventArgs e) => await SearchWingetAsync();
     private async void CatalogFilterTextBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; await SearchWingetAsync(); } }
@@ -922,10 +946,19 @@ public partial class MainWindow : Window
     private async void CreateRestorePointButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
+        var protection = TweakService.GetRestoreProtection();
+        if (protection == TweakService.RestoreProtection.BlockedByPolicy)
+        {
+            Dialogs.Info(this, "Una directiva de este equipo impide usar los puntos de restauración.", "Punto de restauración");
+            return;
+        }
+        var enable = protection == TweakService.RestoreProtection.Off;
+        if (enable && !Dialogs.Confirm(this, "Windows no puede crear puntos de restauración mientras esté desactivada. Al activarla en la unidad del sistema, reservará parte del disco para guardarlos.\n\nWindows pedirá permiso de administrador.",
+            "La Protección del sistema está desactivada", "Activar y crear")) return;
         SetBusy(true, "Creando punto de restauración…"); ProgressBar.IsIndeterminate = true;
         try
         {
-            var r = await _tweaks.CreateRestorePointAsync();
+            var r = await _tweaks.CreateRestorePointAsync(enable);
             StatusText.Text = r.Message;
             if (!r.Success) Dialogs.Info(this, r.Message, "Punto de restauración");
         }
@@ -1201,9 +1234,10 @@ public partial class MainWindow : Window
     private bool FilterCatalog(object obj)
     {
         if (obj is not SoftwareItem item) return false; var category = CategoryComboBox?.SelectedIndex > 0 ? CategoryComboBox.SelectedItem.ToString()! : ""; var text = CatalogFilterTextBox?.Text?.Trim() ?? "";
-        return (category.Length == 0 || item.Category == category) && (text.Length == 0 || item.Name.Contains(text, StringComparison.OrdinalIgnoreCase) || item.Id.Contains(text, StringComparison.OrdinalIgnoreCase) || item.Description.Contains(text, StringComparison.OrdinalIgnoreCase));
+        return (_pack is null || _pack.Contains(item.Id)) && (category.Length == 0 || item.Category == category) && (text.Length == 0 || item.Name.Contains(text, StringComparison.OrdinalIgnoreCase) || item.Id.Contains(text, StringComparison.OrdinalIgnoreCase) || item.Description.Contains(text, StringComparison.OrdinalIgnoreCase));
     }
-    private void CatalogFilter_Changed(object sender, EventArgs e) => CatalogView?.Refresh();
+    // Filtrar por texto o categoría busca en todo el catálogo, no dentro del pack.
+    private void CatalogFilter_Changed(object sender, EventArgs e) { if (CatalogView is null) return; if (_pack is null) CatalogView.Refresh(); else ShowPack(AllPacksButton, null); }
     private void SelectAllCheckBox_Click(object sender, RoutedEventArgs e) { var value = SelectAllCheckBox.IsChecked == true; foreach (var item in Updates) item.IsSelected = value; UpdateCounters(); }
     private void Package_PropertyChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(PackageUpdate.IsSelected)) Dispatcher.Invoke(UpdateCounters); }
     private void SoftwareItem_PropertyChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(SoftwareItem.IsSelected)) Dispatcher.Invoke(UpdateInstallCounter); }
@@ -1238,7 +1272,7 @@ public partial class MainWindow : Window
         if (!busy) { OperationPanel.Visibility = OperationNext.Visibility = Visibility.Collapsed; _queueCancelled = _queuePaused = false; PauseQueueButton.Content = "Pausar"; }
         UpdateQueueStatus();
         CatalogGrid.IsEnabled = !busy; SearchResultsGrid.IsEnabled = !busy; WingetSearchButton.IsEnabled = !busy; CategoryComboBox.IsEnabled = !busy; CatalogFilterTextBox.IsEnabled = !busy; InstallSilentCheckBox.IsEnabled = !busy;
-        BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
+        AllPacksButton.IsEnabled = !busy; BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
         InstalledGrid.IsEnabled = !busy; RefreshInstalledButton.IsEnabled = !busy; InstalledFilterTextBox.IsEnabled = !busy;
         if (text is not null) StatusText.Text = text; UpdateCounters(); UpdateInstallCounter(); UpdateUninstallCounter();
     }
