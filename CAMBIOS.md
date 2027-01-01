@@ -2,6 +2,13 @@
 
 La V0.9 fue el primer paquete con el nombre Decyber Tools. La numeración continúa la de las versiones V3.x.
 
+## 4.0.1
+
+- El lanzador abre la aplicación con permisos normales aunque se use desde un PowerShell de administrador. Con esos permisos, WinGet podía fallar al instalar programas portables como Rufus o Ventoy.
+- Al fallar una instalación o una actualización se explica el motivo, también en Actividad.
+- Si WinGet se atasca en una consulta, la aplicación ya no se queda esperando para siempre: la corta y lo intenta otra vez.
+- Después de actualizar se comprueba la versión. Si no ha cambiado, lo dice y ofrece repetir con las ventanas del instalador a la vista.
+
 ## 4.0: rediseño
 
 ### Aspecto

@@ -7,7 +7,7 @@ namespace DecyberTools;
 
 public partial class App : Application
 {
-    public static string Version => typeof(App).Assembly.GetName().Version?.ToString(2) ?? "";
+    public static string Version => typeof(App).Assembly.GetName().Version is { } v ? v.ToString(v.Build > 0 ? 3 : 2) : "";
 
     private static string LogDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DecyberTools");
     private static string LogPath => Path.Combine(LogDirectory, "startup.log");

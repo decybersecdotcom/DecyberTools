@@ -17,7 +17,18 @@
         Get-ChildItem $base -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'sha256.txt') } |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
     }
-    function Open-App([string]$Folder) { Start-Process (Join-Path $Folder 'DecyberTools.exe') -WorkingDirectory $Folder }
+    function Open-App([string]$Folder) {
+        $exe = Join-Path $Folder 'DecyberTools.exe'
+        # Desde un PowerShell de administrador la aplicacion heredaria ese permiso y WinGet fallaria con algunos programas.
+        # Se abre a traves del Explorador, que usa los permisos normales, si es del mismo usuario.
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $admin = ([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        if ($admin -and (Get-Process explorer -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.UserName -eq $me.Name })) {
+            Write-Host 'Se abre sin permisos de administrador; los pedira cuando hagan falta.'
+            Start-Process explorer.exe -ArgumentList ('"' + $exe + '"')
+        }
+        else { Start-Process $exe -WorkingDirectory $Folder }
+    }
 
     $temp = $null
     try {

@@ -13,7 +13,7 @@ public sealed class StatusKindConverter : IValueConverter
         "Instalado" or "Aplicado" or "Correcto" or "Recomendado" or "Seguro" => "Success",
         "Disponible" or "Prescindible" or "Ejecutando" or "Instalando…" or "Actualizando…" or "Descargada" or "Cambio disponible" or "Pendiente" => "Info",
         "Error" or "Bloqueado" => "Critical",
-        "Avanzado" or "Parcial" or "Revisar" or "Versión desconocida" or "Migración pendiente" or "Intervención manual" => "Caution",
+        "Avanzado" or "Sin actualizar" or "Parcial" or "Revisar" or "Versión desconocida" or "Migración pendiente" or "Intervención manual" => "Caution",
         string s when s.StartsWith("Descargando", StringComparison.Ordinal) || s.StartsWith("Instalando", StringComparison.Ordinal) => "Info",
         string s when s.StartsWith("Requiere", StringComparison.Ordinal) || s.EndsWith("pendiente", StringComparison.Ordinal) => "Caution",
         _ => "Neutral"

@@ -9,7 +9,7 @@
     <AssemblyName>DecyberTools</AssemblyName>
     <RootNamespace>DecyberTools</RootNamespace>
     <!-- Única versión del proyecto: el lanzador y el instalador la leen de aquí. -->
-    <Version>4.0.0</Version>
+    <Version>4.0.1</Version>
     <ApplicationIcon>Assets\DecyberTools.ico</ApplicationIcon>
       <Company>Decybersec</Company>
       <Authors>Decybersec</Authors>

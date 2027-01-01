@@ -285,7 +285,7 @@ public partial class MainWindow : Window
         if (!Dialogs.Confirm(this, $"Se actualizarán {selected.Count} programas, uno por uno.", "Confirmar actualizaciones")) return;
         PrepareQueue(selected.Select(x => new OperationItem { Type = "Actualizar", Name = x.Name, Id = x.Id }));
         SetBusy(true, "Actualizando…");
-        var ok = 0; var failed = 0; var done = 0;
+        var ok = 0; var failed = 0; var done = 0; var problems = new List<string>();
         try
         {
             var started = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -302,7 +302,15 @@ public partial class MainWindow : Window
                 _log.AppendLine($"\n[{DateTime.Now:HH:mm:ss}] Actualizando {package.Name} ({package.Id})…");
                 var result = await TrackAsync(title, count, x => package.Status = x, async p => { p = await AfterDownloadAsync(downloads, package.Id, p); return await _winget.UpgradeAsync(package, SilentCheckBox.IsChecked == true, p); });
                 _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Actualizando {package.Name} ({package.Id})…\n{result.Output}\n");
-                if (result.Success)
+                if (result.Success && !await ConfirmUpdatedAsync(package, title, count))
+                {
+                    package.Status = "Sin actualizar"; failed++;
+                    if (operation is not null) operation.Status = "Sin actualizar";
+                    var reason = $"Sigue en la versión {package.InstalledVersion}, aunque el instalador dice que ha terminado bien.";
+                    AddHistory("Actualización", package.Name, package.Id, "Sin actualizar", reason);
+                    problems.Add($"{package.Name}: {reason} Prueba a cerrarlo o a reiniciar el equipo.");
+                }
+                else if (result.Success)
                 {
                     package.Status="Instalado"; package.IsSelected=false; ok++;
                     if(operation is not null) operation.Status="Correcto";
@@ -391,6 +399,7 @@ public partial class MainWindow : Window
                     failed++;
                     if(operation is not null) operation.Status="Error";
                     AddHistory("Actualización",package.Name,package.Id,"Error",ShortDetails(result.Output));
+                    problems.Add($"{package.Name}: {ShortDetails(result.Output)}");
                 }
                 done++;
             }
@@ -399,6 +408,36 @@ public partial class MainWindow : Window
             StatusText.Text = BatchSummary("Actualización", ok, failed, selected.Count - done);
         }
         finally { SetBusy(false); UpdateCounters(); _installedLoaded = false; }
+        ShowProblems("No se han podido actualizar", problems);
+    }
+
+    private void ShowProblems(string title, List<string> problems)
+    {
+        if (problems.Count > 0) Dialogs.Info(this, string.Join("\n\n", problems) + "\n\nEl detalle completo está en Actividad.", title);
+    }
+
+    /// <summary>
+    /// Algunos instaladores terminan sin error y no cambian nada. Se mira la versión que ha quedado, con un margen
+    /// por si siguen trabajando, y si es la misma se ofrece repetir con las ventanas del instalador a la vista.
+    /// </summary>
+    private async Task<bool> ConfirmUpdatedAsync(PackageUpdate package, string title, int count)
+    {
+        if (await ChangedAsync()) return true;
+        if (!Dialogs.Confirm(this, $"El instalador de {package.Name} dice que ha terminado, pero sigue en la versión {package.InstalledVersion}.\n\nCierra el programa si lo tienes abierto. ¿Lo repetimos con las ventanas del instalador a la vista, para ver qué ocurre?", "No se ha actualizado", "Repetir con ventanas")) return false;
+        var retry = await TrackAsync(title, count, x => package.Status = x, p => _winget.UpgradeAsync(package, false, p, true));
+        _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Repetición de {package.Name} con ventanas:\n{retry.Output}\n");
+        return await ChangedAsync();
+
+        async Task<bool> ChangedAsync()
+        {
+            package.Status = "Comprobando…";
+            for (var i = 0; ; i++)
+            {
+                if (!await _winget.IsStillAtVersionAsync(package.Id, package.InstalledVersion)) return true;
+                if (i == 4) return false;
+                await Task.Delay(TimeSpan.FromSeconds(5));
+            }
+        }
     }
 
     private async void InstallSelectedButton_Click(object sender, RoutedEventArgs e)
@@ -409,7 +448,7 @@ public partial class MainWindow : Window
         if (!Dialogs.Confirm(this, $"Se instalarán {selected.Count} aplicaciones mediante WinGet.", "Confirmar instalación")) return;
         PrepareQueue(selected.Select(x => new OperationItem { Type = "Instalar", Name = x.Name, Id = x.Id }));
         SetBusy(true, "Instalando aplicaciones…");
-        var ok = 0; var failed = 0; var done = 0;
+        var ok = 0; var failed = 0; var done = 0; var problems = new List<string>();
         try
         {
             var started = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -435,7 +474,7 @@ public partial class MainWindow : Window
                     StatusText.Text = "Instalando aplicaciones…";
                     var result = await TrackAsync($"{i + 1} de {selected.Count} · {app.Name}", selected.Count, x => app.Status = x, async p => { p = await AfterDownloadAsync(downloads, app.Id, p); return await _winget.InstallAsync(app.Id, InstallSilentCheckBox.IsChecked == true, p); }); _log.AppendLine(result.Output);
                     if (result.Success) { app.Status = "Instalado"; app.IsSelected = false; ok++; if (operation is not null) operation.Status = "Correcto"; AddHistory("Instalación", app.Name, app.Id, "Correcto", app.Version); }
-                    else { app.Status = "Error"; failed++; if (operation is not null) operation.Status = "Error"; AddHistory("Instalación", app.Name, app.Id, "Error", ShortDetails(result.Output)); }
+                    else { app.Status = "Error"; failed++; if (operation is not null) operation.Status = "Error"; AddHistory("Instalación", app.Name, app.Id, "Error", ShortDetails(result.Output)); problems.Add($"{app.Name}: {ShortDetails(result.Output)}"); }
                 }
                 done++;
             }
@@ -444,6 +483,7 @@ public partial class MainWindow : Window
             StatusText.Text = BatchSummary("Instalación", ok, failed, selected.Count - done);
         }
         finally { SetBusy(false); UpdateInstallCounter(); await RefreshCatalogStatusAsync(); _installedLoaded = false; }
+        ShowProblems("No se han podido instalar", problems);
     }
 
     private async void RefreshCatalogButton_Click(object sender, RoutedEventArgs e)
@@ -597,6 +637,7 @@ public partial class MainWindow : Window
         }
         if (!Dialogs.Confirm(this, $"¿Instalar {item.Name} mediante WinGet?", "Instalar aplicación")) return;
         SetBusy(true, $"Instalando {item.Name}…"); ProgressBar.IsIndeterminate = true;
+        var problems = new List<string>();
         try
         {
             item.Status = "Instalando…";
@@ -604,10 +645,12 @@ public partial class MainWindow : Window
             var result = await TrackAsync(item.Name, 1, x => item.Status = x, async p => { p = await AfterDownloadAsync(downloads, item.Id, p); return await _winget.InstallAsync(item.Id, InstallSilentCheckBox.IsChecked == true, p); });
             _log.AppendLine(result.Output);
             item.Status = result.Success ? "Instalado" : "Error";
+            if (!result.Success) problems.Add($"{item.Name}: {ShortDetails(result.Output)}");
             AddHistory("Instalación", item.Name, item.Id, result.Success ? "Correcto" : "Error", result.Success ? item.Version : ShortDetails(result.Output));
             StatusText.Text = result.Success ? $"{item.Name} instalado correctamente." : $"Error al instalar {item.Name}.";
         }
         finally { ProgressBar.IsIndeterminate = false; SetBusy(false); await RefreshCatalogStatusAsync(); _installedLoaded = false; }
+        ShowProblems("No se ha podido instalar", problems);
     }
 
     private async void ContextUninstall_Click(object sender, RoutedEventArgs e)
@@ -863,7 +906,7 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(value)) return "Sin detalles";
         var line = value.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim() ?? "Error";
-        return line.Length > 160 ? line[..160] + "…" : line;
+        return line.Length > 240 ? line[..240] + "…" : line;
     }
 
 

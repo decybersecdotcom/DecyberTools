@@ -7,7 +7,7 @@ using DecyberTools.Models;
 
 namespace DecyberTools.Services;
 
-public sealed class WingetService
+public sealed partial class WingetService
 {
     public async Task<(bool Found, string Version)> CheckWingetAsync()
     {
@@ -24,9 +24,9 @@ public sealed class WingetService
         return ParseUpgradeTable(result.StdOut);
     }
 
-    public async Task<(bool Success, string Output)> UpgradeAsync(PackageUpdate package, bool silent, IProgress<WingetProgress>? progress = null)
+    public async Task<(bool Success, string Output)> UpgradeAsync(PackageUpdate package, bool silent, IProgress<WingetProgress>? progress = null, bool interactive = false)
     {
-        var silentArg = silent ? " --silent" : "";
+        var silentArg = interactive ? " --interactive" : silent ? " --silent" : "";
         var args = $"upgrade --id {Quote(package.Id)} --exact{silentArg} --accept-source-agreements --accept-package-agreements --disable-interactivity";
         var result = await RunAsync(args, progress, package.Id);
         if (result.ExitCode == 0) return (true, Combine(result));
@@ -36,8 +36,52 @@ public sealed class WingetService
             progress?.Report(new("Instalando como administrador"));
             return await RunElevatedWingetAsync(args, "Actualización");
         }
-        return (false, output);
+        return (false, output + "\n" + ExplainInstallFailure(result.ExitCode, output));
     }
+
+    /// <summary>Comprueba si un programa sigue en la versión de antes. Si no se puede saber, devuelve false.</summary>
+    public async Task<bool> IsStillAtVersionAsync(string id, string version)
+    {
+        if (string.IsNullOrWhiteSpace(version) || version is "Unknown" or "Desconocido") return false;
+        var result = await RunAsync($"list --id {Quote(id)} --exact --accept-source-agreements --disable-interactivity");
+        var installed = ParseInstalledTable(result.StdOut).Where(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
+        return installed.Count > 0 && installed.All(x => x.Version.Equals(version, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Motivo en palabras claras; es la última línea del detalle, la que se enseña en la lista y en Actividad.</summary>
+    internal static string ExplainInstallFailure(int code, string output)
+    {
+        var hex = $"0x{unchecked((uint)code):X8}";
+        var reason = unchecked((uint)code) switch
+        {
+            0x8A150008 => "No se ha podido descargar. Revisa la conexión a Internet.",
+            0x8A150010 => "No hay un instalador para este equipo.",
+            0x8A150011 => "El archivo descargado no coincide con el que espera WinGet. Suele arreglarse solo en unos días.",
+            0x8A150014 => "WinGet ya no encuentra este programa.",
+            0x8A15002B => "WinGet no encuentra una actualización que se pueda aplicar.",
+            0x8A150052 or 0x8A150053 or 0x8A150055 => "WinGet no ha podido copiar el programa o crear su acceso.",
+            0x8A150054 => "Ya hay una copia de este programa instalada desde otro origen.",
+            0x8A150056 => "Este programa no se puede instalar como administrador.",
+            0x8A150101 or 0x8A150103 => "El programa está abierto. Ciérralo y vuelve a intentarlo.",
+            0x8A150102 => "Hay otra instalación en marcha. Espera a que termine.",
+            0x8A150104 => "Falta otro programa que este necesita.",
+            0x8A150105 => "No queda espacio en el disco.",
+            0x8A150106 => "No hay memoria suficiente. Cierra otros programas.",
+            0x8A150107 => "El instalador necesita conexión a Internet.",
+            0x8A150109 or 0x8A15010B => "Reinicia el equipo para terminar la instalación.",
+            0x8A15010A => "Reinicia el equipo y vuelve a intentarlo.",
+            0x8A15010C => "Se canceló en la ventana del instalador.",
+            0x8A15010D => "Ya hay otra versión instalada.",
+            0x8A15010E => "Ya hay una versión más nueva instalada.",
+            0x8A15010F => "Lo impide una directiva de la organización.",
+            _ => InstallerExitCode().Match(output) is { Success: true } m ? $"El instalador del programa ha fallado con el código {m.Groups[1].Value}." : "WinGet no ha podido completarlo."
+        };
+        var admin = Environment.IsPrivilegedProcess ? " Decyber Tools está abierto como administrador: ciérralo, ábrelo de forma normal y prueba otra vez." : "";
+        return $"{reason} ({hex}){admin}";
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:código de salida|exit code)\s*:\s*(-?\w+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex InstallerExitCode();
 
     public static bool RequiresInstallerMigration(string output) =>
         output.Contains("tecnología de instalación es diferente", StringComparison.OrdinalIgnoreCase) ||
@@ -155,7 +199,8 @@ public sealed class WingetService
         var silentArg = silent ? " --silent" : "";
         var args = $"install --id {Quote(id)} --exact{silentArg} --accept-source-agreements --accept-package-agreements --disable-interactivity";
         var result = await RunAsync(args, progress, id);
-        return (result.ExitCode == 0, Combine(result));
+        var output = Combine(result);
+        return result.ExitCode == 0 ? (true, output) : (false, output + "\n" + ExplainInstallFailure(result.ExitCode, output));
     }
 
     public static bool IsProtectedPackage(string id) => ProtectedPackageIds.Contains(id) || WindowsApps.IsEssential(id);
@@ -264,8 +309,23 @@ public sealed class WingetService
     private static string Combine(ProcessResult result) => WingetProgressReader.Clean(result.StdOut + Environment.NewLine + result.StdErr).Trim();
     private static string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
 
-    private static async Task<ProcessResult> RunAsync(string arguments, IProgress<WingetProgress>? progress = null, string packageId = "")
+    /// <summary>Límite de las consultas (list, show, search…). Instalar y desinstalar no tienen límite.</summary>
+    private static TimeSpan QueryTimeout = TimeSpan.FromMinutes(2);
+
+    private static async Task CollectAsync(StreamReader source, StringBuilder output)
     {
+        var buffer = new char[4096];
+        try
+        {
+            int read;
+            while ((read = await source.ReadAsync(buffer)) > 0) lock (output) output.Append(buffer, 0, read);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+    }
+
+    private static async Task<ProcessResult> RunAsync(string arguments, IProgress<WingetProgress>? progress = null, string packageId = "", bool retry = true)
+    {
+        var isQuery = !arguments.StartsWith("uninstall", StringComparison.Ordinal) && !arguments.StartsWith("install", StringComparison.Ordinal) && !arguments.StartsWith("upgrade --id", StringComparison.Ordinal);
         var psi = new ProcessStartInfo
         {
             FileName = "winget.exe",
@@ -282,14 +342,26 @@ public sealed class WingetService
             using var process = new Process { StartInfo = psi };
             var started = DateTime.UtcNow;
             process.Start();
-            var stderrTask = process.StandardError.ReadToEndAsync();
             if (progress is null)
             {
-                var stdoutTask = process.StandardOutput.ReadToEndAsync();
-                await process.WaitForExitAsync();
-                return new ProcessResult(process.ExitCode, await stdoutTask, await stderrTask);
+                var (text, errors) = (new StringBuilder(), new StringBuilder());
+                var reading = Task.WhenAll(CollectAsync(process.StandardOutput, text), CollectAsync(process.StandardError, errors));
+                using var limit = new CancellationTokenSource(isQuery ? QueryTimeout : Timeout.InfiniteTimeSpan);
+                try { await process.WaitForExitAsync(limit.Token); }
+                catch (OperationCanceledException)
+                {
+                    try { process.Kill(true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                    return retry ? await RunAsync(arguments, retry: false) : new ProcessResult(-1, "", "WinGet no responde. Vuelve a intentarlo o reinicia el equipo.");
+                }
+                // Si otro proceso heredó la salida, el final no llega nunca: no se espera sin límite.
+                await Task.WhenAny(reading, Task.Delay(5000));
+                string stdout, stderr;
+                lock (text) stdout = text.ToString();
+                lock (errors) stderr = errors.ToString();
+                return new ProcessResult(process.ExitCode, stdout, stderr);
             }
 
+            var stderrTask = process.StandardError.ReadToEndAsync();
             var reader = new WingetProgressReader(progress);
             reader.Report(WingetProgressReader.Preparing);
             var output = new StringBuilder();
