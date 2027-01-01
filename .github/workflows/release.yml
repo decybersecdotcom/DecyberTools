@@ -1,0 +1,53 @@
+﻿name: Build release
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Install Inno Setup
+        shell: powershell
+        run: winget install --id JRSoftware.InnoSetup -e --silent --accept-source-agreements --accept-package-agreements
+      - name: Build portable
+        shell: powershell
+        run: .\GENERAR-EXE.ps1
+      - name: Import signing certificate
+        if: ${{ secrets.CODE_SIGNING_PFX != '' }}
+        shell: powershell
+        env:
+          PFX_B64: ${{ secrets.CODE_SIGNING_PFX }}
+          PFX_PASSWORD: ${{ secrets.CODE_SIGNING_PASSWORD }}
+        run: |
+          $pfx=Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:PFX_B64))
+          Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force)|Out-Null
+      - name: Build installer
+        shell: powershell
+        run: .\GENERAR-INSTALADOR.ps1
+      - name: Sign
+        if: ${{ secrets.CODE_SIGNING_PFX != '' }}
+        shell: powershell
+        run: |
+          .\FIRMAR.ps1 -File '.\dist\DecyberTools-V0.9\DecyberTools.exe'
+          .\FIRMAR.ps1 -File '.\installer\DecyberTools-Setup-V0.9.exe'
+      - name: Package
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force release|Out-Null
+          Compress-Archive '.\dist\DecyberTools-V0.9\*' '.\release\DecyberTools-Portable-V0.9.zip' -Force
+          Copy-Item '.\installer\DecyberTools-Setup-V0.9.exe' '.\release\'
+          Copy-Item '.\install.ps1' '.\release\'
+          $lines=Get-ChildItem '.\release' -File|ForEach-Object {"$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"}; $lines|Set-Content -Encoding ASCII '.\release\SHA256SUMS.txt'
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
