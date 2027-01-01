@@ -226,109 +226,132 @@ public sealed class TweakService
 
     private static RegAction A(string hive, string path, string name, int value) => new(hive, path, name, value);
 
-    public List<TweakOption> CreateOptions() => _defs.Select(d =>
+    private readonly Dictionary<string, Def> _unique = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _aliases = new(StringComparer.OrdinalIgnoreCase);
+
+    public TweakService()
     {
-        var compatibility = GetCompatibility(d);
-        return new TweakOption
+        // Varias entradas cambian exactamente los mismos valores. Se muestra solo la primera, y los ID
+        // repetidos quedan como alias para que los perfiles y favoritos antiguos sigan funcionando.
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in _defs)
         {
-            Id = d.Id, Category = d.Category, Name = d.Name, Description = d.Description, Risk = d.Risk,
-            Scope = d.Scope, RequiresAdmin = d.Admin, RequiresRestart = d.Restart,
-            IsSupported = compatibility.Supported,
-            CompatibilityNote = compatibility.Note,
-            Status = compatibility.Supported ? (IsApplied(d) ? "Aplicado" : "Sin aplicar") : compatibility.Status
-        };
-    }).ToList();
+            var signature = string.Join("|", d.Actions.Select(a => $"{ValueKey(a.Hive, a.Path, a.Name)}={a.Value}").Order(StringComparer.OrdinalIgnoreCase));
+            if (seen.TryAdd(signature, d.Id)) _unique[d.Id] = d;
+            else _aliases[d.Id] = seen[signature];
+        }
+    }
+
+    public string Canonical(string id) => _aliases.GetValueOrDefault(id, id);
+
+    public List<TweakOption> CreateOptions()
+    {
+        var options = _unique.Values.Select(d =>
+        {
+            var compatibility = GetCompatibility(d);
+            return new TweakOption
+            {
+                Id = d.Id, Category = d.Category, Name = d.Name, Description = d.Description, Risk = d.Risk,
+                Scope = d.Scope, RequiresAdmin = d.Actions.Any(a => a.Hive == "HKLM"), RequiresRestart = d.Restart,
+                IsSupported = compatibility.Supported, CompatibilityNote = compatibility.Note
+            };
+        }).ToList();
+        Refresh(options);
+        return options;
+    }
 
     public void Refresh(IEnumerable<TweakOption> options)
     {
-        var byId = _defs.ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
+        var originals = Originals(LoadBackup());
         foreach (var option in options)
         {
-            if (!byId.TryGetValue(option.Id, out var d)) continue;
+            if (!_unique.TryGetValue(option.Id, out var d)) continue;
             var compatibility = GetCompatibility(d);
             option.Status = compatibility.Supported ? (IsApplied(d) ? "Aplicado" : "Sin aplicar") : compatibility.Status;
-            if (!compatibility.Supported) option.IsSelected = false;
+            option.CanRestore = d.Actions.All(a => originals.ContainsKey(ValueKey(a.Hive, a.Path, a.Name)));
+            option.IsSelected = false;
         }
     }
 
     private static (bool Supported, string Status, string Note) GetCompatibility(Def d)
-    {
-        if (d.Id.Equals("ai-copilot", StringComparison.OrdinalIgnoreCase))
-            return (false, "Obsoleto", "Microsoft ha marcado TurnOffWindowsCopilot como una política legacy/deprecada. No se aplica automáticamente.");
+        => d.Id.Equals("ai-copilot", StringComparison.OrdinalIgnoreCase)
+            ? (false, "Obsoleto", "Microsoft ha retirado esta directiva; ya no tiene efecto.")
+            : (true, "", "");
 
-        return (true, "", "");
-    }
-
-    public async Task<(int Ok, int Failed, string Details)> ApplyAsync(IEnumerable<TweakOption> selected)
+    /// <summary>
+    /// Aplica y restaura ajustes en una sola operación. Los valores de equipo se escriben con una única
+    /// solicitud de administrador y el resultado se comprueba releyendo el Registro.
+    /// </summary>
+    public async Task<(int Ok, int Failed, string Details)> ChangeAsync(IReadOnlyCollection<TweakOption> apply, IReadOnlyCollection<TweakOption> restore)
     {
-        var backup = LoadBackup(); var ok = 0; var failed = 0; var messages = new List<string>();
-        foreach (var option in selected)
+        var backup = LoadBackup();
+        var messages = new List<string>();
+        var errors = new Dictionary<TweakOption, string>();
+        var tokens = new List<string>();
+        var ok = 0;
+
+        foreach (var option in apply)
         {
-            var d = _defs.FirstOrDefault(x => x.Id == option.Id); if (d is null) continue;
-            var compatibility = GetCompatibility(d);
-            if (!compatibility.Supported)
-            {
-                option.Status = compatibility.Status;
-                option.IsSelected = false;
-                failed++;
-                messages.Add($"{option.Name}: {compatibility.Note}");
-                continue;
-            }
-
-            SaveOriginalIfNeeded(backup, d);
+            var d = _unique[option.Id];
             try
             {
-                var blocked = d.Actions.Where(x => x.Hive == "HKCU").FirstOrDefault(a => !CanWriteUserKey(a.Path));
-                if (blocked is not null) throw new UnauthorizedAccessException($"La clave HKCU\\{blocked.Path} está protegida o no permite escritura.");
-                foreach (var a in d.Actions.Where(x => x.Hive == "HKCU")) SetUserDword(a.Path, a.Name, a.Value);
-                var machine = d.Actions.Where(x => x.Hive == "HKLM").ToList();
-                if (machine.Count > 0)
-                {
-                    var result = await RunElevatedCommandsAsync(machine.Select(BuildRegAdd));
-                    if (!result.Success) throw new InvalidOperationException(result.Message);
-                }
-                option.Status = "Aplicado"; option.IsSelected = false; ok++;
+                if (d.Actions.FirstOrDefault(a => HasForeignType(a)) is { } foreign) throw new InvalidOperationException($"{foreign.Name} tiene un tipo de dato inesperado y no se modifica.");
+                SaveOriginalIfNeeded(backup, d);
+                SaveBackup(backup); // antes de escribir: si algo se interrumpe, el original no se pierde
+                foreach (var a in d.Actions.Where(a => a.Hive == "HKCU")) WriteValue(a, a.Value);
+                for (var i = 0; i < d.Actions.Length; i++) if (d.Actions[i].Hive == "HKLM") tokens.Add($"{d.Id}#{i}={d.Actions[i].Value}");
             }
-            catch (UnauthorizedAccessException)
-            {
-                option.Status = "Bloqueado";
-                failed++;
-                messages.Add($"{option.Name}: acceso denegado al Registro. La clave puede estar protegida o administrada por una directiva del sistema.");
-            }
-            catch (System.Security.SecurityException)
-            {
-                option.Status = "Bloqueado";
-                failed++;
-                messages.Add($"{option.Name}: Windows ha bloqueado el acceso a la clave de Registro.");
-            }
-            catch (Exception ex) { option.Status = "Error"; failed++; messages.Add($"{option.Name}: {ex.Message}"); }
+            catch (Exception ex) { errors[option] = Explain(ex); }
         }
+
+        var originals = Originals(backup);
+        foreach (var option in restore)
+        {
+            var d = _unique[option.Id];
+            try
+            {
+                for (var i = 0; i < d.Actions.Length; i++)
+                {
+                    var a = d.Actions[i];
+                    if (!originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original)) throw new InvalidOperationException("no hay copia del valor original.");
+                    if (original.Existed && original.Dword is null) throw new InvalidOperationException($"el valor original de {a.Name} no era numérico y no se puede restaurar.");
+                    if (a.Hive == "HKCU") WriteValue(a, original.Existed ? original.Dword : null);
+                    else tokens.Add($"{d.Id}#{i}={(original.Existed ? original.Dword.ToString() : "-")}");
+                }
+            }
+            catch (Exception ex) { errors[option] = Explain(ex); }
+        }
+
+        string? elevationError = null;
+        if (tokens.Count > 0) elevationError = await RunElevatedAsync(tokens);
+
+        foreach (var option in apply)
+        {
+            if (!errors.ContainsKey(option) && !IsApplied(_unique[option.Id])) errors[option] = elevationError ?? "Windows no ha aceptado el cambio.";
+            if (!errors.ContainsKey(option)) ok++;
+        }
+        foreach (var option in restore)
+        {
+            var d = _unique[option.Id];
+            if (!errors.ContainsKey(option) && !d.Actions.All(a => originals[ValueKey(a.Hive, a.Path, a.Name)] is var o && ReadDword(a) == (o.Existed ? o.Dword : null)))
+                errors[option] = elevationError ?? "Windows no ha aceptado el cambio.";
+            if (errors.ContainsKey(option)) continue;
+            ok++;
+            foreach (var a in d.Actions) Forget(backup, ValueKey(a.Hive, a.Path, a.Name));
+        }
+
         SaveBackup(backup);
-        return (ok, failed, string.Join(Environment.NewLine, messages));
+        Refresh(apply.Concat(restore));
+        foreach (var (option, message) in errors)
+        {
+            messages.Add($"{option.Name}: {message}");
+            if (!option.IsApplied) option.Status = "Error";
+        }
+        return (ok, errors.Count, string.Join(Environment.NewLine, messages));
     }
 
-    public async Task<(int Ok, int Failed, string Details)> RestoreAsync(IEnumerable<TweakOption> selected)
-    {
-        var backup = LoadBackup(); var ok = 0; var failed = 0; var messages = new List<string>();
-        foreach (var option in selected)
-        {
-            if (!backup.TryGetValue(option.Id, out var regs) || regs.Count == 0) { messages.Add($"{option.Name}: no hay copia original guardada."); failed++; continue; }
-            try
-            {
-                foreach (var r in regs.Where(x => x.Hive == "HKCU")) RestoreUser(r);
-                var machine = regs.Where(x => x.Hive == "HKLM").Select(BuildRegRestore).ToList();
-                if (machine.Count > 0)
-                {
-                    var result = await RunElevatedCommandsAsync(machine);
-                    if (!result.Success) throw new InvalidOperationException(result.Message);
-                }
-                option.IsSelected = false; ok++;
-            }
-            catch (Exception ex) { failed++; messages.Add($"{option.Name}: {ex.Message}"); }
-        }
-        Refresh(selected);
-        return (ok, failed, string.Join(Environment.NewLine, messages));
-    }
+    private static string Explain(Exception ex) => ex is UnauthorizedAccessException or System.Security.SecurityException
+        ? "Windows protege esta clave del Registro y no deja cambiarla." : ex.Message;
 
     public async Task<(bool Success, string Message)> CreateRestorePointAsync()
     {
@@ -337,7 +360,7 @@ public sealed class TweakService
             var psi = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'Decyber Tools V3.1' -RestorePointType 'MODIFY_SETTINGS'\"",
+                Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'Decyber Tools' -RestorePointType 'MODIFY_SETTINGS'\"",
                 UseShellExecute = true, Verb = "runas"
             };
             using var p = Process.Start(psi)!; await p.WaitForExitAsync();
@@ -347,55 +370,94 @@ public sealed class TweakService
         catch (Exception ex) { return (false, ex.Message); }
     }
 
-    private bool IsApplied(Def d) => d.Actions.All(a => ReadDword(a) is int v && v == a.Value);
-    private static int? ReadDword(RegAction a)
+    private static bool IsApplied(Def d) => d.Actions.All(a => ReadDword(a) == a.Value);
+
+    private static RegistryKey Root(string hive) => hive == "HKLM" ? Registry.LocalMachine : Registry.CurrentUser;
+    private static object? ReadValue(RegAction a) { using var key = Root(a.Hive).OpenSubKey(a.Path); return key?.GetValue(a.Name); }
+    private static int? ReadDword(RegAction a) => ReadValue(a) as int?;
+    private static bool HasForeignType(RegAction a) => ReadValue(a) is not (null or int);
+
+    /// <summary>Escribe un DWORD, o elimina el valor si es null.</summary>
+    private static void WriteValue(RegAction a, int? value)
     {
-        var root = a.Hive == "HKLM" ? Registry.LocalMachine : Registry.CurrentUser;
-        using var k = root.OpenSubKey(a.Path); return k?.GetValue(a.Name) is int i ? i : null;
-    }
-    private static bool CanWriteUserKey(string path)
-    {
-        try { using var k=Registry.CurrentUser.CreateSubKey(path,true); return k is not null; }
-        catch(UnauthorizedAccessException){return false;}
-        catch(System.Security.SecurityException){return false;}
+        if (value is int number) { using var key = Root(a.Hive).CreateSubKey(a.Path, true); key.SetValue(a.Name, number, RegistryValueKind.DWord); }
+        else { using var key = Root(a.Hive).OpenSubKey(a.Path, true); key?.DeleteValue(a.Name, false); }
     }
 
-    private static void SetUserDword(string path, string name, int value)
-    { using var k = Registry.CurrentUser.CreateSubKey(path, true); k.SetValue(name, value, RegistryValueKind.DWord); }
+    // ---- Parte elevada -------------------------------------------------------------------------
 
-    private void SaveOriginalIfNeeded(Dictionary<string, List<RegistryBackup>> backup, Def d)
-    {
-        if (backup.ContainsKey(d.Id)) return;
-        backup[d.Id] = d.Actions.Select(Capture).ToList();
-    }
-    private static RegistryBackup Capture(RegAction a)
-    {
-        var root = a.Hive == "HKLM" ? Registry.LocalMachine : Registry.CurrentUser;
-        using var k = root.OpenSubKey(a.Path); var value = k?.GetValue(a.Name);
-        return new RegistryBackup { Hive = a.Hive, Path = a.Path, Name = a.Name, Existed = value is not null, Dword = value is int i ? i : null };
-    }
-    private static void RestoreUser(RegistryBackup r)
-    {
-        using var k = Registry.CurrentUser.CreateSubKey(r.Path, true);
-        if (!r.Existed) k.DeleteValue(r.Name, false); else k.SetValue(r.Name, r.Dword ?? 0, RegistryValueKind.DWord);
-    }
-    private static string BuildRegAdd(RegAction a) => $"reg add \"{a.Hive}\\{a.Path}\" /v \"{a.Name}\" /t REG_DWORD /d {a.Value} /f";
-    private static string BuildRegRestore(RegistryBackup r) => r.Existed
-        ? $"reg add \"{r.Hive}\\{r.Path}\" /v \"{r.Name}\" /t REG_DWORD /d {r.Dword ?? 0} /f"
-        : $"reg delete \"{r.Hive}\\{r.Path}\" /v \"{r.Name}\" /f";
+    public const string ElevatedArgument = "--aplicar-tweaks";
 
-    private async Task<(bool Success, string Message)> RunElevatedCommandsAsync(IEnumerable<string> commands)
+    /// <summary>
+    /// La aplicación se relanza a sí misma como administrador y le pasa solo ID, índice y número. No se usa
+    /// un script temporal porque cualquier programa del usuario podría modificarlo antes de ejecutarse.
+    /// </summary>
+    private static async Task<string?> RunElevatedAsync(List<string> tokens)
     {
-        Directory.CreateDirectory(_folder); var path = Path.Combine(_folder, "tweaks-admin.cmd");
-        await File.WriteAllTextAsync(path, "@echo off\r\n" + string.Join("\r\n", commands) + "\r\nexit /b %errorlevel%\r\n");
         try
         {
-            var psi = new ProcessStartInfo { FileName = path, UseShellExecute = true, Verb = "runas", WorkingDirectory = _folder, WindowStyle = ProcessWindowStyle.Hidden };
-            using var p = Process.Start(psi)!; await p.WaitForExitAsync();
-            return p.ExitCode == 0 ? (true, "OK") : (false, $"La operación elevada terminó con código {p.ExitCode}.");
+            var psi = new ProcessStartInfo { FileName = Environment.ProcessPath!, UseShellExecute = true, Verb = "runas", Arguments = ElevatedArgument + " " + string.Join(" ", tokens) };
+            using var process = Process.Start(psi)!;
+            await process.WaitForExitAsync();
+            return process.ExitCode == 0 ? null : "no se pudo escribir en la configuración del equipo.";
         }
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return (false, "Operación cancelada en UAC."); }
-        finally { try { File.Delete(path); } catch { } }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "cancelado en la solicitud de administrador."; }
+        catch (Exception ex) { return ex.Message; }
+    }
+
+    /// <summary>Se ejecuta ya elevado. Solo admite valores HKLM que estén definidos en esta lista.</summary>
+    public int RunElevatedChanges(IEnumerable<string> tokens)
+    {
+        var failures = 0;
+        foreach (var token in tokens)
+        {
+            try
+            {
+                var (action, value) = ParseToken(token);
+                WriteValue(action, value);
+            }
+            catch { failures++; }
+        }
+        return failures == 0 ? 0 : 1;
+    }
+
+    private (RegAction Action, int? Value) ParseToken(string token)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(token, @"^([a-z0-9-]+)#(\d{1,2})=(-|-?\d{1,10})$");
+        if (!match.Success || !_unique.TryGetValue(match.Groups[1].Value, out var d)) throw new ArgumentException("Cambio no reconocido.");
+        var index = int.Parse(match.Groups[2].Value);
+        if (index >= d.Actions.Length || d.Actions[index].Hive != "HKLM") throw new ArgumentException("Cambio no permitido.");
+        return (d.Actions[index], match.Groups[3].Value == "-" ? null : int.Parse(match.Groups[3].Value));
+    }
+
+    // ---- Copia de los valores originales ---------------------------------------------------------
+
+    private static string ValueKey(string hive, string path, string name) => $"{hive}\\{path}\\{name}".ToUpperInvariant();
+
+    /// <summary>Original de cada valor. Si se guardó más de una vez, el bueno es el primero.</summary>
+    private static Dictionary<string, RegistryBackup> Originals(Dictionary<string, List<RegistryBackup>> backup)
+    {
+        var result = new Dictionary<string, RegistryBackup>();
+        foreach (var entry in backup.Values.SelectMany(x => x)) result.TryAdd(ValueKey(entry.Hive, entry.Path, entry.Name), entry);
+        return result;
+    }
+
+    private static void SaveOriginalIfNeeded(Dictionary<string, List<RegistryBackup>> backup, Def d)
+    {
+        var known = Originals(backup);
+        var missing = d.Actions.Where(a => !known.ContainsKey(ValueKey(a.Hive, a.Path, a.Name)))
+            .Select(a => new RegistryBackup { Hive = a.Hive, Path = a.Path, Name = a.Name, Existed = ReadValue(a) is not null, Dword = ReadDword(a) }).ToList();
+        if (missing.Count == 0) return;
+        if (backup.TryGetValue(d.Id, out var list)) list.AddRange(missing); else backup[d.Id] = missing;
+    }
+
+    private static void Forget(Dictionary<string, List<RegistryBackup>> backup, string key)
+    {
+        foreach (var (id, list) in backup.ToList())
+        {
+            list.RemoveAll(x => ValueKey(x.Hive, x.Path, x.Name) == key);
+            if (list.Count == 0) backup.Remove(id);
+        }
     }
 
     private Dictionary<string, List<RegistryBackup>> LoadBackup()

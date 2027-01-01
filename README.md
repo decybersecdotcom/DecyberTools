@@ -1,15 +1,15 @@
 ﻿# Decyber Tools V0.9
 
-Versión de desarrollo con rediseño visual estilo Windows 11 y consolidación de las mejoras solicitadas.
+Gestor visual de WinGet con tweaks reversibles y herramientas de mantenimiento para Windows 11, con tema claro y oscuro.
+
+El rediseño y las correcciones más recientes están en `CAMBIOS-REDISENO.md`.
 
 ## Novedades principales
 
-- Interfaz rediseñada: Inicio, Actualizaciones, Instalar aplicaciones, Instaladas, Historial, Tweaks, Reparar Windows y Ajustes.
-- 100 tweaks organizados por categorías: Privacidad, Telemetría, Anuncios, Explorador, Inicio, Barra de tareas, Edge, Gaming, Rendimiento, Windows Update, Red, IA/Copilot/Recall, Permisos y Sistema.
+- Secciones: Inicio, Actualizaciones, Instalar, Instaladas, Tweaks, Rendimiento, Reparar, Actividad y Ajustes.
+- 159 tweaks organizados por categorías: Privacidad, Telemetría, Anuncios, Explorador, Inicio, Barra de tareas, Edge, Gaming, Rendimiento, Windows Update, Red, IA/Copilot/Recall, Permisos y Sistema.
 - Tarjetas de resumen y panel de detalle para los tweaks.
 - Estados y niveles de riesgo con colores.
-- Doble clic corregido: actúa sobre la fila que está realmente debajo del puntero, no sobre el elemento seleccionado previamente.
-- Doble clic también disponible en Tweaks.
 - Menú contextual de catálogo para Instalar / Desinstalar.
 - Detección y protección de componentes especiales como Microsoft Edge.
 - Comprobación posterior a desinstalaciones fallidas.
@@ -41,14 +41,13 @@ Los ajustes marcados como **Avanzado** no se incluyen automáticamente en los pe
 
 
 ## V0.9
-- Catálogo ampliado a **200 tweaks**.
+- Catálogo de **159 tweaks** (la lista anterior de 200 incluía 41 repetidos).
 - Se conserva la base funcional validada de V0.9.
 - Los ajustes avanzados pueden depender de la edición/build de Windows 11; la interfaz los marca por nivel de riesgo.
 - Antes de aplicar cambios masivos se recomienda crear un punto de restauración.
 
 ## Novedades V0.9
 
-- Base: V3.0 estable con 200 tweaks.
 - Favoritos de tweaks persistentes (columna ⭐ y filtro "Solo favoritos").
 - Filtro por nivel de riesgo y por estado.
 - Búsqueda de tweaks por nombre, descripción o ID.

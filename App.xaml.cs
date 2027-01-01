@@ -1,24 +1,32 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using DecyberTools.Services;
 
 namespace DecyberTools;
 
-public partial class App : System.Windows.Application
+public partial class App : Application
 {
+    public static string Version => typeof(App).Assembly.GetName().Version?.ToString(2) ?? "";
+
     private static string LogDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DecyberTools");
     private static string LogPath => Path.Combine(LogDirectory, "startup.log");
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Length > 0 && e.Args[0] == TweakService.ElevatedArgument)
+        {
+            Shutdown(new TweakService().RunElevatedChanges(e.Args.Skip(1)));
+            return;
+        }
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
         try
         {
-            WriteLog("Inicio de Decyber Tools V0.9");
+            WriteLog($"Inicio de Decyber Tools {Version}");
             var window = new MainWindow();
             MainWindow = window;
             window.Show();

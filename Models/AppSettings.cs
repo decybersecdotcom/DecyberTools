@@ -2,6 +2,8 @@
 
 public sealed class AppSettings
 {
+    /// <summary>System, Light o Dark.</summary>
+    public string Theme { get; set; } = "System";
     public bool SilentUpdates { get; set; }
     public bool SilentInstalls { get; set; } = true;
     public bool CheckUpdatesOnStartup { get; set; }

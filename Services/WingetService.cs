@@ -75,10 +75,11 @@ public sealed class WingetService
         { return (false,$"{operation} cancelada en la solicitud UAC."); }
     }
 
-    public async Task<HashSet<string>> GetInstalledIdsAsync(IEnumerable<string> ids)
+    /// <summary>Devuelve ID → versión instalada de los paquetes pedidos.</summary>
+    public async Task<Dictionary<string, string>> GetInstalledIdsAsync(IEnumerable<string> ids)
     {
         var wanted = ids.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (wanted.Count == 0) return installed;
 
         // winget export produce JSON estructurado con PackageIdentifier y evita depender
@@ -90,14 +91,14 @@ public sealed class WingetService
             if (File.Exists(temp))
             {
                 using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(temp));
-                foreach (var id in EnumeratePackageIdentifiers(doc.RootElement))
-                    if (wanted.Contains(id)) installed.Add(id);
+                foreach (var (id, version) in EnumeratePackages(doc.RootElement))
+                    if (wanted.Contains(id)) installed[id] = version;
                 return installed;
             }
 
             // Fallback para sistemas donde `winget export` no esté disponible.
             foreach (var id in wanted)
-                if (await IsInstalledAsync(id)) installed.Add(id);
+                if (await IsInstalledAsync(id)) installed[id] = "";
             return installed;
         }
         finally { try { if (File.Exists(temp)) File.Delete(temp); } catch { } }
@@ -110,23 +111,18 @@ public sealed class WingetService
         return result.StdOut.Contains(id, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static IEnumerable<string> EnumeratePackageIdentifiers(JsonElement element)
+    private static IEnumerable<(string Id, string Version)> EnumeratePackages(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
+            if (element.TryGetProperty("PackageIdentifier", out var id) && id.GetString() is { Length: > 0 } value)
+                yield return (value, element.TryGetProperty("Version", out var version) ? version.GetString() ?? "" : "");
             foreach (var property in element.EnumerateObject())
-            {
-                if (property.NameEquals("PackageIdentifier") && property.Value.ValueKind == JsonValueKind.String)
-                {
-                    var value = property.Value.GetString();
-                    if (!string.IsNullOrWhiteSpace(value)) yield return value;
-                }
-                foreach (var nested in EnumeratePackageIdentifiers(property.Value)) yield return nested;
-            }
+                foreach (var nested in EnumeratePackages(property.Value)) yield return nested;
         }
         else if (element.ValueKind == JsonValueKind.Array)
             foreach (var item in element.EnumerateArray())
-                foreach (var nested in EnumeratePackageIdentifiers(item)) yield return nested;
+                foreach (var nested in EnumeratePackages(item)) yield return nested;
     }
 
     public async Task<List<InstalledPackage>> GetInstalledPackagesAsync()
@@ -169,13 +165,15 @@ public sealed class WingetService
         "Microsoft.Edge"
     };
 
-    public async Task<(bool Success, string Output)> UninstallAsync(string id, bool silent)
+    public async Task<(bool Success, string Output)> UninstallAsync(string id, bool silent, string source = "winget")
     {
         if (IsProtectedPackage(id))
             return (false, "Componente protegido de Windows: esta aplicación no se desinstala desde Decyber Tools.");
 
         var silentArg = silent ? " --silent" : "";
-        var args = $"uninstall --id {Quote(id)} --exact --source winget{silentArg} --accept-source-agreements --disable-interactivity";
+        // Los programas que no vienen de un origen de WinGet (ARP/MSIX) fallan si se indica --source.
+        var sourceArg = string.IsNullOrWhiteSpace(source) ? "" : $" --source {Quote(source)}";
+        var args = $"uninstall --id {Quote(id)} --exact{sourceArg}{silentArg} --accept-source-agreements --disable-interactivity";
 
         // Primero usamos el contexto normal del usuario. WinGet bloquea operaciones
         // elevadas sobre paquetes instalados únicamente en scope usuario (0x8A15007D).
@@ -294,76 +292,83 @@ public sealed class WingetService
         }
     }
 
-    internal static List<PackageUpdate> ParseUpgradeTable(string output)
-    {
-        var rows = GetTableRows(output);
-        var packages = new List<PackageUpdate>();
-        foreach (var line in rows)
+    internal static List<PackageUpdate> ParseUpgradeTable(string output) => ReadTables(output)
+        .Where(c => c.Length >= 4 && c[3].Length > 0)
+        .Select(c => new PackageUpdate
         {
-            var cells = SplitColumns(line);
-            if (cells.Length < 4) continue;
-            var name = cells[0]; var id = cells[1]; var installed = cells[2]; var available = cells[3];
-            var source = cells.Length >= 5 ? cells[^1] : "winget";
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(available) || !LooksLikePackageId(id)) continue;
-            packages.Add(new PackageUpdate
+            Name = c[0], Id = c[1], InstalledVersion = c[2], AvailableVersion = c[3], Source = c.Length >= 5 ? c[^1] : "winget", IsSelected = true,
+            Status = c[2] is "Unknown" or "Desconocido" ? "Versión desconocida" : "Disponible"
+        })
+        .DistinctBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToList();
+
+    internal static List<SoftwareItem> ParseSearchTable(string output) => ReadTables(output)
+        .Where(c => c.Length >= 3)
+        .Select(c => new SoftwareItem { Name = c[0], Id = c[1], Version = c[2], Source = c.Length >= 4 ? c[^1] : "winget", Category = "Resultado de búsqueda", Description = c[1], Status = "Disponible" })
+        .DistinctBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Take(100).ToList();
+
+    internal static List<InstalledPackage> ParseInstalledTable(string output) => ReadTables(output)
+        .Where(c => c.Length >= 3)
+        .Select(c => new InstalledPackage { Name = c[0], Id = c[1], Version = c[2], Source = c.Length >= 4 ? c[^1] : "" })
+        .DistinctBy(x => x.Id, StringComparer.OrdinalIgnoreCase).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>
+    /// Lee las tablas de WinGet usando la posición de cada columna en la cabecera. Separar por espacios
+    /// no sirve: hay celdas vacías (sin versión nueva, sin origen) y nombres e ID que contienen espacios.
+    /// </summary>
+    private static IEnumerable<string[]> ReadTables(string output)
+    {
+        // La animación de progreso se sobrescribe con \r: solo cuenta lo escrito después del último.
+        var lines = output.Split('\n').Select(l => { l = l.TrimEnd('\r'); return l[(l.LastIndexOf('\r') + 1)..]; }).ToArray();
+        int[]? starts = null;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i + 1 < lines.Length && IsSeparator(lines[i + 1]))
             {
-                Name = name, Id = id, InstalledVersion = installed, AvailableVersion = available, Source = source, IsSelected = true,
-                Status = installed.Equals("Unknown", StringComparison.OrdinalIgnoreCase) || installed.Equals("Desconocido", StringComparison.OrdinalIgnoreCase) ? "Versión desconocida" : "Disponible"
-            });
+                starts = Regex.Matches(lines[i], @"\S+").Select(m => DisplayWidth(lines[i].AsSpan(0, m.Index))).ToArray();
+                i++;
+                continue;
+            }
+            if (starts is null || starts.Length < 3 || string.IsNullOrWhiteSpace(lines[i])) continue;
+            if (SliceColumns(lines[i], starts) is { } cells && LooksLikePackageId(cells[1]) && cells[2].Length > 0) yield return cells;
         }
-        return packages.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
     }
 
-    internal static List<SoftwareItem> ParseSearchTable(string output)
+    private static bool IsSeparator(string line) => line.Length >= 10 && line.Trim() is { Length: >= 10 } t && t.All(ch => ch == '-');
+
+    /// <summary>Devuelve null si el texto cruza el límite de una columna: entonces es una frase, no una fila.</summary>
+    private static string[]? SliceColumns(string line, int[] starts)
     {
-        var rows = GetTableRows(output); var items = new List<SoftwareItem>();
-        foreach (var line in rows)
+        var cells = new StringBuilder[starts.Length];
+        for (var i = 0; i < cells.Length; i++) cells[i] = new StringBuilder();
+        int position = 0, column = 0;
+        var previous = ' ';
+        foreach (var rune in line.EnumerateRunes())
         {
-            var cells = SplitColumns(line); if (cells.Length < 3) continue;
-            var id = cells[1]; if (!LooksLikePackageId(id)) continue;
-            items.Add(new SoftwareItem { Name = cells[0], Id = id, Version = cells[2], Source = cells.Length >= 4 ? cells[^1] : "winget", Category = "Resultado de búsqueda", Status = "Disponible", IsSelected = false });
+            while (column + 1 < starts.Length && position >= starts[column + 1])
+            {
+                if (previous != ' ') return null;
+                column++;
+            }
+            cells[column].Append(rune.ToString());
+            previous = rune.Value == ' ' ? ' ' : 'x';
+            position += RuneWidth(rune);
         }
-        return items.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).Take(100).ToList();
+        return cells.Select(c => c.ToString().Trim()).ToArray();
     }
 
-    internal static List<InstalledPackage> ParseInstalledTable(string output)
+    private static int DisplayWidth(ReadOnlySpan<char> text)
     {
-        var rows = GetTableRows(output); var items = new List<InstalledPackage>();
-        foreach (var line in rows)
-        {
-            var cells = SplitColumns(line); if (cells.Length < 3) continue;
-            var id = cells[1]; if (!LooksLikePackageId(id)) continue;
-            items.Add(new InstalledPackage { Name = cells[0], Id = id, Version = cells[2], Source = cells.Length >= 4 ? cells[^1] : "" });
-        }
-        return items.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).OrderBy(x => x.Name).ToList();
+        var width = 0;
+        foreach (var rune in text.EnumerateRunes()) width += RuneWidth(rune);
+        return width;
     }
 
-    private static IEnumerable<string> GetTableRows(string output)
-    {
-        var lines = output.Replace("\r", "").Split('\n');
-        var separatorIndex = Array.FindIndex(lines, line => Regex.IsMatch(line.Trim(), @"^-{10,}(\s+-{2,})*$"));
-        if (separatorIndex < 0) separatorIndex = Array.FindIndex(lines, line => line.Count(ch => ch == '-') >= 10 && line.Trim().All(ch => ch == '-' || char.IsWhiteSpace(ch)));
-        if (separatorIndex < 0) yield break;
-        for (var i = separatorIndex + 1; i < lines.Length; i++)
-        {
-            var line = lines[i]; if (string.IsNullOrWhiteSpace(line)) continue; var trimmed = line.Trim();
-            if (trimmed.All(ch => ch == '-' || char.IsWhiteSpace(ch))) continue;
-            if (Regex.IsMatch(trimmed, @"^\d+\s+upgrades?\s+available", RegexOptions.IgnoreCase)) continue;
-            if (trimmed.Contains("actualizaciones disponibles", StringComparison.OrdinalIgnoreCase)) continue;
-            if (trimmed.Contains("packages have version numbers", StringComparison.OrdinalIgnoreCase)) continue;
-            if (trimmed.Contains("paquetes tienen números de versión", StringComparison.OrdinalIgnoreCase)) continue;
-            yield return line.TrimEnd();
-        }
-    }
+    // Los caracteres de Asia oriental y los emojis ocupan dos celdas en la consola.
+    private static int RuneWidth(Rune r) => r.Value is (>= 0x1100 and <= 0x115F) or (>= 0x2E80 and <= 0xA4CF) or (>= 0xAC00 and <= 0xD7A3)
+        or (>= 0xF900 and <= 0xFAFF) or (>= 0xFE30 and <= 0xFE6F) or (>= 0xFF00 and <= 0xFF60) or (>= 0xFFE0 and <= 0xFFE6) or (>= 0x1F300 and <= 0x1FAFF) ? 2 : 1;
 
-    private static string[] SplitColumns(string line) => Regex.Split(line.Trim(), @"\s{2,}").Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
-    private static bool LooksLikePackageId(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value.Length < 2 || value.Contains(' ')) return false;
-        var v=value.Trim().Trim('(',')','[',']');
-        string[] headers=["Id","Nombre","Name","Versión","Version","Origen","Source"];
-        if (headers.Any(h => v.Equals(h,StringComparison.OrdinalIgnoreCase))) return false;
-        return v.Any(char.IsLetterOrDigit);
-    }
+    private static bool LooksLikePackageId(string value) => value.Length >= 2 && value.Any(char.IsLetterOrDigit)
+        && (!value.Contains(' ') || value.StartsWith(@"ARP\", StringComparison.OrdinalIgnoreCase) || value.StartsWith(@"MSIX\", StringComparison.OrdinalIgnoreCase));
+
     private sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
 }

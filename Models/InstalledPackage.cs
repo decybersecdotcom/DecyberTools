@@ -11,6 +11,8 @@ public sealed class InstalledPackage : INotifyPropertyChanged
     public string Version { get; init; } = "";
     public string Source { get; init; } = "";
     public string Status { get; set; } = "Instalado";
+    public bool CanUninstall => Status != "Protegido";
+    public string SourceLabel => Source switch { "winget" => "WinGet", "msstore" => "Store", "" => "Windows", _ => Source };
     public bool IsSelected
     {
         get => _isSelected;

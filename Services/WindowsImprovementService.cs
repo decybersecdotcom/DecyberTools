@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Text;
+using Microsoft.Win32;
 
 namespace DecyberTools.Services;
 
@@ -10,7 +12,7 @@ public sealed class WindowsImprovementService
         "network" => await PS(@"$a=netsh interface tcp show global|Out-String;$n=Get-NetAdapter|? Status -eq 'Up'|select Name,InterfaceDescription,LinkSpeed|ft -AutoSize|Out-String;$a+[Environment]::NewLine+'Adaptadores activos:'+[Environment]::NewLine+$n"),
         "storage" => await PS(@"$t=fsutil behavior query DisableDeleteNotify|Out-String;$d=Get-PhysicalDisk|select FriendlyName,MediaType,BusType,HealthStatus,@{N='SizeGB';E={[math]::Round($_.Size/1GB,1)}}|ft -AutoSize|Out-String;$v=Get-Volume|? DriveLetter|select DriveLetter,FileSystemLabel,FileSystem,@{N='FreeGB';E={[math]::Round($_.SizeRemaining/1GB,1)}},@{N='SizeGB';E={[math]::Round($_.Size/1GB,1)}}|ft -AutoSize|Out-String;'TRIM:'+[Environment]::NewLine+$t+[Environment]::NewLine+'Discos:'+[Environment]::NewLine+$d+[Environment]::NewLine+'Volúmenes:'+[Environment]::NewLine+$v"),
         "power" => await PS(@"powercfg /getactivescheme; ''; powercfg /list"),
-        "startup" => await PS(@"Get-CimInstance Win32_StartupCommand|select Name,Location,User,Command|sort Name|ft -Wrap -AutoSize|Out-String"),
+        "startup" => await PS(@"Get-CimInstance Win32_StartupCommand|sort Name,Command -Unique|%{$_.Name;'    '+$_.Command}"),
         _ => "Módulo desconocido."
     };
 
@@ -48,9 +50,6 @@ public sealed class WindowsImprovementService
 
     public async Task<(bool Success,string Message)> ApplyAsync(string action) => action switch
     {
-        "network-default" => await Elevated("netsh interface tcp set global autotuninglevel=normal & netsh interface tcp set global rss=enabled"),
-        "network-gaming" => await Elevated("netsh interface tcp set global autotuninglevel=normal & netsh interface tcp set global rss=enabled"),
-        "network-10g" => await Elevated("netsh interface tcp set global autotuninglevel=normal & netsh interface tcp set global rss=enabled"),
         "network-restore" => await Elevated("netsh interface tcp set global autotuninglevel=normal & netsh interface tcp set global rss=enabled & netsh interface tcp set global ecncapability=default"),
         "power-balanced" => await Elevated("powercfg /setactive SCHEME_BALANCED"),
         "power-high" => await Elevated("powercfg /setactive SCHEME_MIN"),
@@ -60,23 +59,51 @@ public sealed class WindowsImprovementService
     };
 
 
-    public async Task<string> GetClassicContextMenuStateAsync()
+    private static IPInterfaceProperties? ActiveInterface() => NetworkInterface.GetAllNetworkInterfaces()
+        .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+        .Select(n => n.GetIPProperties()).FirstOrDefault(p => p.GatewayAddresses.Any(g => !g.Address.Equals(System.Net.IPAddress.Any)));
+
+    public string ActiveMtu()
     {
-        var result=await PS(@"$p='HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'; if(Test-Path $p){'Clásico'}else{'Moderno'}");
-        return result.Trim();
+        try { return ActiveInterface()?.GetIPv4Properties()?.Mtu.ToString() ?? "No detectado"; }
+        catch (NetworkInformationException) { return "No detectado"; }
     }
 
-    public async Task<(bool Success,string Message)> SetClassicContextMenuAsync(bool classic)
+    public string ActiveDns() => ActiveInterface()?.DnsAddresses.Select(a => a.ToString()).Take(2).ToArray() is { Length: > 0 } dns ? string.Join(", ", dns) : "No detectado";
+
+    private const string ClassicMenuKey = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
+
+    public bool IsClassicContextMenu()
     {
-        var cmd = classic
-            ? @"reg add ""HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32"" /f /ve"
-            : @"reg delete ""HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"" /f";
-        var r=await Elevated(cmd);
-        return r.Success ? (true, classic ? "Menú contextual clásico activado. Reinicia Explorer para verlo." : "Menú contextual moderno restaurado. Reinicia Explorer para verlo.") : r;
+        using var key = Registry.CurrentUser.OpenSubKey(ClassicMenuKey + @"\InprocServer32");
+        return key is not null;
     }
 
-    public async Task<(bool Success,string Message)> RestartExplorerAsync()
-        => await Elevated(@"taskkill /f /im explorer.exe & start explorer.exe");
+    // Es una clave del usuario: no necesita permisos, y elevarla podría escribirla en la cuenta del administrador.
+    public (bool Success, string Message) SetClassicContextMenu(bool classic)
+    {
+        try
+        {
+            if (classic) { using var key = Registry.CurrentUser.CreateSubKey(ClassicMenuKey + @"\InprocServer32"); key.SetValue("", ""); }
+            else Registry.CurrentUser.DeleteSubKeyTree(ClassicMenuKey, false);
+            return (true, (classic ? "Menú contextual clásico activado." : "Menú contextual moderno restaurado.") + " Reinicia Explorer para verlo.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { return (false, "Windows no permite cambiar esta clave."); }
+    }
+
+    // Sin elevar: un Explorer abierto desde un proceso de administrador se queda con esos permisos.
+    public async Task<(bool Success, string Message)> RestartExplorerAsync()
+    {
+        try
+        {
+            var session = Process.GetCurrentProcess().SessionId;
+            foreach (var process in Process.GetProcessesByName("explorer").Where(x => x.SessionId == session)) { process.Kill(); await process.WaitForExitAsync(); }
+            await Task.Delay(1500);
+            if (!Process.GetProcessesByName("explorer").Any(x => x.SessionId == session)) Process.Start("explorer.exe");
+            return (true, "Explorer reiniciado.");
+        }
+        catch (Exception ex) { return (false, "No se pudo reiniciar Explorer: " + ex.Message); }
+    }
 
     public async Task<string> AnalyzeStartupAsync() => await AnalyzeAsync("startup");
 
@@ -86,7 +113,7 @@ public sealed class WindowsImprovementService
 
     private static async Task<string> PS(string command)
     {
-        var p=new ProcessStartInfo{FileName="powershell.exe",Arguments="-NoProfile -ExecutionPolicy Bypass -Command "+Q(command),UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
+        var p=new ProcessStartInfo{FileName="powershell.exe",Arguments="-NoProfile -ExecutionPolicy Bypass -Command "+Q("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"+command),UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
         using var pr=Process.Start(p)!;var o=pr.StandardOutput.ReadToEndAsync();var e=pr.StandardError.ReadToEndAsync();await pr.WaitForExitAsync();return ((await o)+(await e)).Trim();
     }
     private static async Task<(bool Success,string Message)> Elevated(string cmd)

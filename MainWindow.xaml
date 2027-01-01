@@ -1,446 +1,622 @@
 ﻿<Window x:Class="DecyberTools.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Decyber Tools V0.9" Icon="Assets/DecyberTools.ico" Height="930" Width="1510"
-        MinHeight="760" MinWidth="1120" WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource AppBg}" FontFamily="Segoe UI" FontSize="13">
+        xmlns:c="clr-namespace:DecyberTools.Controls"
+        Title="Decyber Tools" Icon="Assets/DecyberTools.ico" Height="860" Width="1360"
+        MinHeight="640" MinWidth="980" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
     <Window.Resources>
-        <SolidColorBrush x:Key="AppBg" Color="#F7FAFF"/>
-        <SolidColorBrush x:Key="Accent" Color="#1685E8"/>
-        <SolidColorBrush x:Key="AccentSoft" Color="#EAF4FF"/>
-        <SolidColorBrush x:Key="GreenBg" Color="#16A34A"/>
-        <SolidColorBrush x:Key="OrangeBg" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="RedBg" Color="#DC2626"/>
-        <SolidColorBrush x:Key="TextMain" Color="#112A51"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#667085"/>
-        <SolidColorBrush x:Key="Line" Color="#D9E4F2"/>
-        <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="AltRow" Color="#FBFDFF"/>
-        <SolidColorBrush x:Key="HeaderBg" Color="#F5F9FE"/>
-        <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Themes/Styles.xaml"/></ResourceDictionary.MergedDictionaries>
 
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="15,9"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="38"/><Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#1685E8"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#1685E8"/>
-        </Style>
-        <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#10A142"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#10A142"/>
-        </Style>
-        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#DC2626"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#DC2626"/>
-        </Style>
-        <Style x:Key="SoftButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#EFF7FF"/><Setter Property="Foreground" Value="#126AC2"/><Setter Property="BorderBrush" Value="#BFDFFF"/>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="11,8"/><Setter Property="BorderBrush" Value="#CBD7E6"/><Setter Property="Background" Value="{DynamicResource InputBg}"/>
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Padding" Value="8,6"/><Setter Property="MinHeight" Value="36"/><Setter Property="BorderBrush" Value="#CBD7E6"/>
-        </Style>
-        <Style TargetType="CheckBox"><Setter Property="VerticalAlignment" Value="Center"/></Style>
-        <Style TargetType="DataGrid">
-            <Setter Property="Background" Value="{DynamicResource InputBg}"/><Setter Property="BorderBrush" Value="#D8E3F0"/><Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="#E8EEF6"/><Setter Property="RowHeight" Value="40"/>
-            <Setter Property="HeadersVisibility" Value="Column"/><Setter Property="AlternatingRowBackground" Value="{DynamicResource Panel}"/><Setter Property="SelectionMode" Value="Single"/>
-        </Style>
-        <Style TargetType="DataGridColumnHeader">
-            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="9"/><Setter Property="Background" Value="{DynamicResource HeaderBg}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
-        </Style>
-        <Style TargetType="TabItem">
-            <Setter Property="Padding" Value="17,12"/><Setter Property="FontSize" Value="13.5"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#3F5170"/>
-            <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#0879E4"/><Setter Property="Background" Value="#F5FAFF"/></Trigger></Style.Triggers>
-        </Style>
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource InputBg}"/><Setter Property="BorderBrush" Value="#D9E5F3"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="14"/>
-        </Style>
-
-        <DataTemplate x:Key="StatusBadgeTemplate">
-            <Border x:Name="Badge" Background="#EEF2F6" CornerRadius="7" Padding="9,4" HorizontalAlignment="Left">
-                <StackPanel Orientation="Horizontal"><TextBlock x:Name="BadgeIcon" Text="●" Margin="0,0,6,0" Foreground="{DynamicResource TextMuted}"/><TextBlock x:Name="BadgeText" Text="{Binding Status}" FontWeight="SemiBold" Foreground="#475467"/></StackPanel>
-            </Border>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Status}" Value="Instalado"><Setter TargetName="Badge" Property="Background" Value="#18A94B"/><Setter TargetName="BadgeText" Property="Foreground" Value="White"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="White"/><Setter TargetName="BadgeIcon" Property="Text" Value="✓"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Protegido"><Setter TargetName="Badge" Property="Background" Value="#18A94B"/><Setter TargetName="BadgeText" Property="Foreground" Value="White"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="White"/><Setter TargetName="BadgeIcon" Property="Text" Value="🔒"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="No instalado"><Setter TargetName="Badge" Property="Background" Value="#FFC56E"/><Setter TargetName="BadgeText" Property="Foreground" Value="#713B00"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="#713B00"/><Setter TargetName="BadgeIcon" Property="Text" Value="↓"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Disponible"><Setter TargetName="Badge" Property="Background" Value="#D9ECFF"/><Setter TargetName="BadgeText" Property="Foreground" Value="#126AC2"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="#126AC2"/><Setter TargetName="BadgeIcon" Property="Text" Value="↑"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Aplicado"><Setter TargetName="Badge" Property="Background" Value="#DCFCE7"/><Setter TargetName="BadgeText" Property="Foreground" Value="#087A32"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="#16A34A"/><Setter TargetName="BadgeIcon" Property="Text" Value="✓"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Sin aplicar"><Setter TargetName="Badge" Property="Background" Value="#EFF3F7"/><Setter TargetName="BadgeText" Property="Foreground" Value="#667085"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="#98A2B3"/><Setter TargetName="BadgeIcon" Property="Text" Value="●"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Error"><Setter TargetName="Badge" Property="Background" Value="#FEE2E2"/><Setter TargetName="BadgeText" Property="Foreground" Value="#B42318"/><Setter TargetName="BadgeIcon" Property="Foreground" Value="#DC2626"/><Setter TargetName="BadgeIcon" Property="Text" Value="!"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Instalando…"><Setter TargetName="Badge" Property="Background" Value="#DBEAFE"/><Setter TargetName="BadgeText" Property="Foreground" Value="#1D4ED8"/><Setter TargetName="BadgeIcon" Property="Text" Value="↻"/></DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="Actualizando…"><Setter TargetName="Badge" Property="Background" Value="#DBEAFE"/><Setter TargetName="BadgeText" Property="Foreground" Value="#1D4ED8"/><Setter TargetName="BadgeIcon" Property="Text" Value="↻"/></DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
-        <DataTemplate x:Key="RiskBadgeTemplate">
-            <Border x:Name="RiskBorder" CornerRadius="7" Padding="8,3" Background="#DCFCE7" HorizontalAlignment="Left">
-                <TextBlock x:Name="RiskText" Text="{Binding Risk}" Foreground="#087A32" FontWeight="SemiBold"/>
-            </Border>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Risk}" Value="Opcional"><Setter TargetName="RiskBorder" Property="Background" Value="#FFEDD5"/><Setter TargetName="RiskText" Property="Foreground" Value="#C45A05"/></DataTrigger>
-                <DataTrigger Binding="{Binding Risk}" Value="Avanzado"><Setter TargetName="RiskBorder" Property="Background" Value="#FEE2E2"/><Setter TargetName="RiskText" Property="Foreground" Value="#C81E1E"/></DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
-
-        <Style x:Key="NavTabItem" TargetType="TabItem">
-            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="14,11"/>
-            <Setter Property="Margin" Value="3,2"/>
-            <Setter Property="MinWidth" Value="180"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        </Style>
-
+            <!-- Aplicación del catálogo o resultado de búsqueda -->
+            <DataTemplate x:Key="SoftwareTile">
+                <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanInstall}" ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Name}">
+                    <CheckBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Instalar" Click="ContextInstall_Click"/>
+                            <MenuItem Header="Desinstalar" Click="ContextUninstall_Click"/>
+                        </ContextMenu>
+                    </CheckBox.ContextMenu>
+                    <DockPanel>
+                        <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource Monogram}" VerticalAlignment="Center" Margin="0,0,12,0" Focusable="False"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,5"/>
+                            <StackPanel Orientation="Horizontal">
+                                <ContentControl Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" Focusable="False"/>
+                                <TextBlock Text="{Binding DisplayVersion}" Style="{StaticResource Muted}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </CheckBox>
+            </DataTemplate>
+            <ItemsPanelTemplate x:Key="TilesPanel"><c:AutoGridPanel MinColumnWidth="290"/></ItemsPanelTemplate>
+        </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Margin="18">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="256"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-        <!-- Cabecera -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Border Width="54" Height="54" CornerRadius="12" Background="#1685E8" Margin="0,0,14,0"><TextBlock Text="▣" Foreground="White" FontSize="31" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-            <StackPanel Grid.Column="1">
-                <StackPanel Orientation="Horizontal"><TextBlock Text="Decyber Tools" FontSize="27" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/><Border Background="#1685E8" CornerRadius="6" Padding="8,3" Margin="12,2,0,2"><TextBlock Text="V0.9" Foreground="White" FontWeight="SemiBold"/></Border></StackPanel>
-                <TextBlock Text="Actualizar, instalar y optimizar Windows de forma sencilla" Foreground="#617394" FontSize="14" Margin="0,3,0,0"/>
+        <!-- Navegación -->
+        <DockPanel Margin="12,16,8,12">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,14">
+                <Image Source="Assets/DecyberTools.ico" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"><Image.Clip><RectangleGeometry Rect="2.5,2.5,27,27" RadiusX="6" RadiusY="6"/></Image.Clip></Image>
+                <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Decyber Tools" Style="{StaticResource Body}" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="VersionText" Style="{StaticResource Muted}"/>
+                </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Background="#F0FFF5" BorderBrush="#CDEFD8" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,10,0"><StackPanel><TextBlock Text="●  WinGet conectado" Foreground="#087A32" FontWeight="SemiBold"/><TextBlock x:Name="WingetStatusText" Text="Comprobando…" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="16,2,0,0"/></StackPanel></Border>
-                <Button x:Name="LogButton" Content="☰  Ver registro" Click="LogButton_Click" Style="{StaticResource SoftButton}" Margin="0"/>
-            </StackPanel>
-        </Grid>
+            <DockPanel DockPanel.Dock="Bottom" Margin="14,8,0,0">
+                <Ellipse x:Name="WingetStatusDot" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
+                <TextBlock x:Name="WingetStatusText" Text="Comprobando WinGet…" Style="{StaticResource Muted}"/>
+            </DockPanel>
+            <ListBox x:Name="NavList" Style="{StaticResource ChoiceList}" ItemContainerStyle="{x:Null}" SelectedIndex="0" SelectionChanged="NavList_SelectionChanged" AutomationProperties.Name="Secciones">
+                <ListBoxItem Uid="0" Tag="&#xE80F;" Content="Inicio" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Content="Aplicaciones" Style="{StaticResource NavHeader}"/>
+                <ListBoxItem Uid="1" Tag="&#xE895;" Style="{StaticResource NavItem}" AutomationProperties.Name="Actualizaciones">
+                    <DockPanel>
+                        <Border x:Name="UpdatesBadge" DockPanel.Dock="Right" Visibility="Collapsed" CornerRadius="9" MinWidth="20" Height="18" Padding="6,0" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                            <TextBlock x:Name="UpdatesBadgeText" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                        </Border>
+                        <TextBlock Text="Actualizaciones" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    </DockPanel>
+                </ListBoxItem>
+                <ListBoxItem Uid="2" Tag="&#xE896;" Content="Instalar" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Uid="3" Tag="&#xE71D;" Content="Instaladas" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Content="Windows" Style="{StaticResource NavHeader}"/>
+                <ListBoxItem Uid="4" Tag="&#xE9E9;" Content="Tweaks" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Uid="5" Tag="&#xEC4A;" Content="Rendimiento" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Uid="6" Tag="&#xE90F;" Content="Reparar" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Content="General" Style="{StaticResource NavHeader}"/>
+                <ListBoxItem Uid="7" Tag="&#xE81C;" Content="Actividad" Style="{StaticResource NavItem}"/>
+                <ListBoxItem Uid="8" Tag="&#xE713;" Content="Ajustes" Style="{StaticResource NavItem}"/>
+            </ListBox>
+        </DockPanel>
 
-        <TabControl Grid.Row="1" x:Name="MainTabs" SelectionChanged="MainTabs_SelectionChanged" TabStripPlacement="Left" ItemContainerStyle="{StaticResource NavTabItem}" Background="{DynamicResource AppBg}" BorderThickness="0">
-            <!-- Inicio -->
-            <TabItem Header="⌂  Inicio">
-                <Grid Margin="18"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <TextBlock Text="Centro de control de Windows" FontSize="24" FontWeight="SemiBold" Foreground="#142E57"/>
-                    <TextBlock Grid.Row="1" Text="Actualiza software, instala aplicaciones, revisa tu sistema y aplica ajustes reversibles desde un solo lugar." FontSize="14" Foreground="#617394" Margin="0,5,0,16"/>
-                    <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <Border Style="{StaticResource Card}" Margin="0,0,10,10" Background="#F2F9FF"><StackPanel><TextBlock Text="↻  Actualizaciones" FontSize="18" FontWeight="SemiBold" Foreground="#126AC2"/><TextBlock Text="Revisa y aplica únicamente las actualizaciones de WinGet que tú selecciones." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/></StackPanel></Border>
-                        <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,10,10" Background="#F3FFF7"><StackPanel><TextBlock Text="▣  Aplicaciones" FontSize="18" FontWeight="SemiBold" Foreground="#0A8B38"/><TextBlock Text="Catálogo visual tipo Ninite, búsqueda en WinGet y perfiles rápidos de instalación." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/></StackPanel></Border>
-                        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,0,10" Background="#FFF8ED"><StackPanel><TextBlock Text="☷  100 Tweaks" FontSize="18" FontWeight="SemiBold" Foreground="#C76500"/><TextBlock Text="Privacidad, telemetría, Explorer, Edge, Gaming, red, Windows Update, IA y sistema." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/></StackPanel></Border>
-                        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,10,0"><StackPanel><TextBlock Text="🔧  Reparar Windows" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}"/><TextBlock Text="Acciones de reparación separadas para WinGet, red, DISM/SFC, DNS y Microsoft Store." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/></StackPanel></Border>
-                        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,10,0"><StackPanel><TextBlock Text="↶  Reversible" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}"/><TextBlock Text="Los tweaks guardan el valor original y permiten restaurarlo. Los cambios de equipo solicitan UAC." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/></StackPanel></Border>
-                        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" Background="#F7F5FF"><StackPanel><TextBlock Text="🛡  Control y seguridad" FontSize="18" FontWeight="SemiBold" Foreground="#6741B0"/><TextBlock Text="Componentes protegidos se identifican y no se desinstalan como si fueran aplicaciones normales." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/></StackPanel></Border>
-                    </Grid>
-                </Grid>
-            </TabItem>
+        <TabControl Grid.Column="1" x:Name="MainTabs" SelectionChanged="MainTabs_SelectionChanged" Focusable="False">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="24,20,24,12"/>
+                </ControlTemplate>
+            </TabControl.Template>
 
-            <!-- Actualizaciones -->
-            <TabItem Header="↻  Actualizaciones">
-                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,10"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal"><CheckBox x:Name="SelectAllCheckBox" Content="Seleccionar todas" IsChecked="True" IsThreeState="True" Click="SelectAllCheckBox_Click"/><TextBlock x:Name="CountText" Text="0 actualizaciones" Margin="18,0,0,0" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/></StackPanel>
-                        <CheckBox Grid.Column="1" x:Name="SilentCheckBox" Content="Instalación silenciosa" Margin="8,0,18,0"/>
-                        <Button Grid.Column="2" x:Name="RefreshButton" Content="↻  Buscar actualizaciones" Click="RefreshButton_Click" Style="{StaticResource SoftButton}"/>
-                        <Button Grid.Column="3" x:Name="UpdateSelectedButton" Content="Actualizar seleccionadas" Click="UpdateSelectedButton_Click" Style="{StaticResource SuccessButton}" Margin="0"/>
-                    </Grid></Border>
-                    <DataGrid Grid.Row="1" x:Name="UpdatesGrid" ItemsSource="{Binding Updates}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False" MouseDoubleClick="UpdatesGrid_MouseDoubleClick" PreviewMouseRightButtonDown="UpdatesGrid_PreviewMouseRightButtonDown">
-                        <DataGrid.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Ver detalles del paquete" Click="UpdateDetails_Click"/>
-                                <Separator/>
-                                <MenuItem Header="Ignorar esta versión" Click="IgnoreUpdateVersion_Click"/>
-                                <MenuItem Header="Ignorar todas las actualizaciones de esta aplicación" Click="IgnoreUpdateApp_Click"/>
-                            </ContextMenu>
-                        </DataGrid.ContextMenu>
-                        <DataGrid.Columns><DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="42"/><DataGridTextColumn Header="Programa" Binding="{Binding Name}" Width="2*" IsReadOnly="True"/><DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*" IsReadOnly="True"/><DataGridTextColumn Header="Instalada" Binding="{Binding InstalledVersion}" Width="*" IsReadOnly="True"/><DataGridTextColumn Header="Nueva" Binding="{Binding AvailableVersion}" Width="*" IsReadOnly="True"/><DataGridTextColumn Header="Origen" Binding="{Binding Source}" Width="*" IsReadOnly="True"/><DataGridTemplateColumn Header="Estado" Width="130" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusBadgeTemplate}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
+            <!-- 0 · Inicio -->
+            <TabItem>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Text="Inicio" Style="{StaticResource PageTitle}"/>
+                        <TextBlock x:Name="SystemSummaryText" Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,20"/>
 
-            <!-- Instalar aplicaciones -->
-            <TabItem Header="▣  Instalar aplicaciones">
-                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,10"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <ComboBox x:Name="CategoryComboBox" SelectionChanged="CatalogFilter_Changed" Margin="0,0,10,0"/>
-                        <TextBox Grid.Column="1" x:Name="CatalogFilterTextBox" TextChanged="CatalogFilter_Changed" Margin="0,0,10,0" ToolTip="Filtrar catálogo"/>
-                        <CheckBox Grid.Column="2" x:Name="InstallSilentCheckBox" Content="Silenciosa" Margin="0,0,14,0"/>
-                        <Button Grid.Column="3" x:Name="InstallSelectedButton" Content="Instalar seleccionadas" Click="InstallSelectedButton_Click" Style="{StaticResource SuccessButton}" Margin="0"/>
-                    </Grid></Border>
-                    <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource Card}" Margin="0,0,10,0"><StackPanel><TextBlock Text="Perfiles rápidos" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" Margin="0,0,0,10"/><Button x:Name="BasicProfileButton" Content="🖥  PC Básico" Click="BasicProfileButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button x:Name="TechProfileButton" Content="🔧  Técnico" Click="TechProfileButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button x:Name="NetworkProfileButton" Content="🌐  Redes" Click="NetworkProfileButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button x:Name="MediaProfileButton" Content="🎵  Multimedia" Click="MediaProfileButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button x:Name="ClearProfileButton" Content="Limpiar selección" Click="ClearProfileButton_Click" Margin="0,8,0,0"/><Button x:Name="RefreshCatalogButton" Content="↻ Actualizar estados" Click="RefreshCatalogButton_Click" Margin="0,8,0,0"/></StackPanel></Border>
-                        <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <DataGrid x:Name="CatalogGrid" ItemsSource="{Binding CatalogView}" AutoGenerateColumns="False" CanUserAddRows="False" MouseDoubleClick="CatalogGrid_MouseDoubleClick" PreviewMouseRightButtonDown="CatalogGrid_PreviewMouseRightButtonDown">
-                                <DataGrid.ContextMenu><ContextMenu><MenuItem Header="Instalar" Click="ContextInstall_Click"/><MenuItem Header="Desinstalar" Click="ContextUninstall_Click"/></ContextMenu></DataGrid.ContextMenu>
-                                <DataGrid.Columns><DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="42"/><DataGridTextColumn Header="" Binding="{Binding Icon}" Width="44" IsReadOnly="True"/><DataGridTextColumn Header="Aplicación" Binding="{Binding Name}" Width="2*" IsReadOnly="True"/><DataGridTextColumn Header="ID de WinGet" Binding="{Binding Id}" Width="2*" IsReadOnly="True"/><DataGridTemplateColumn Header="Estado" Width="135" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusBadgeTemplate}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTextColumn Header="Versión" Binding="{Binding InstalledVersion}" Width="*" IsReadOnly="True"/><DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="*" IsReadOnly="True"/></DataGrid.Columns>
-                            </DataGrid>
-                            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="180"/></Grid.ColumnDefinitions><TextBox x:Name="WingetSearchTextBox" ToolTip="Buscar cualquier paquete en WinGet" Margin="0,0,8,0"/><Button Grid.Column="1" x:Name="WingetSearchButton" Content="🔎 Buscar en WinGet" Click="WingetSearchButton_Click" Style="{StaticResource PrimaryButton}"/><Border Grid.Column="2" Background="#F5F9FE" CornerRadius="7" Padding="10,7"><TextBlock Text="Botón derecho: instalar / desinstalar" Foreground="#617394" TextWrapping="Wrap"/></Border></Grid></Border>
-                        </Grid>
-                    </Grid>
-                    <Border Grid.Row="2" x:Name="SearchResultsPanel" Style="{StaticResource Card}" Margin="220,10,0,0" Visibility="Collapsed"><DataGrid x:Name="SearchResultsGrid" ItemsSource="{Binding SearchResults}" AutoGenerateColumns="False" CanUserAddRows="False" MaxHeight="190" MouseDoubleClick="SearchResultsGrid_MouseDoubleClick"><DataGrid.Columns><DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="42"/><DataGridTextColumn Header="Resultado" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*"/><DataGridTextColumn Header="Versión" Binding="{Binding AvailableVersion}" Width="*"/><DataGridTemplateColumn Header="Estado" Width="130"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusBadgeTemplate}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid></Border>
-                </Grid>
-            </TabItem>
+                        <c:AutoGridPanel MinColumnWidth="240">
+                            <Button Style="{StaticResource CardButton}" Uid="1" Click="GoTo_Click" AutomationProperties.Name="Ir a Actualizaciones">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="HomeUpdatesText" Text="—" Style="{StaticResource PageTitle}" Margin="0,12,0,0"/>
+                                    <TextBlock x:Name="HomeUpdatesCaption" Text="Actualizaciones sin comprobar" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource CardButton}" Uid="2" Click="GoTo_Click" AutomationProperties.Name="Ir a Instalar">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="HomeCatalogText" Text="—" Style="{StaticResource PageTitle}" Margin="0,12,0,0"/>
+                                    <TextBlock x:Name="HomeCatalogCaption" Text="Comprobando el catálogo…" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource CardButton}" Uid="4" Click="GoTo_Click" AutomationProperties.Name="Ir a Tweaks">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="HomeTweaksText" Text="—" Style="{StaticResource PageTitle}" Margin="0,12,0,0"/>
+                                    <TextBlock x:Name="HomeTweaksCaption" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource CardButton}" Uid="5" Click="GoTo_Click" AutomationProperties.Name="Ir a Rendimiento">
+                                <StackPanel>
+                                    <TextBlock Text="&#xEDA2;" Style="{StaticResource Icon}" FontSize="20" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="HomeDiskText" Text="—" Style="{StaticResource PageTitle}" Margin="0,12,0,0"/>
+                                    <TextBlock x:Name="HomeDiskCaption" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Button>
+                        </c:AutoGridPanel>
 
-            <!-- Instaladas -->
-            <TabItem Header="☷  Instaladas">
-                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,10"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="InstalledCountText" Text="Aplicaciones instaladas" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center" Margin="0,0,15,0"/><TextBox Grid.Column="1" x:Name="InstalledFilterTextBox" TextChanged="InstalledFilterTextBox_TextChanged" Margin="0,0,10,0"/><Button Grid.Column="2" x:Name="RefreshInstalledButton" Content="↻ Actualizar" Click="RefreshInstalledButton_Click" Style="{StaticResource SoftButton}"/><Button Grid.Column="3" x:Name="UninstallSelectedButton" Content="Desinstalar seleccionadas" Click="UninstallSelectedButton_Click" Style="{StaticResource DangerButton}" Margin="0"/></Grid></Border>
-                    <DataGrid Grid.Row="1" x:Name="InstalledGrid" ItemsSource="{Binding InstalledView}" AutoGenerateColumns="False" CanUserAddRows="False" MouseDoubleClick="InstalledGrid_MouseDoubleClick"><DataGrid.Columns><DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="42"/><DataGridTextColumn Header="Aplicación" Binding="{Binding Name}" Width="2*" IsReadOnly="True"/><DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*" IsReadOnly="True"/><DataGridTextColumn Header="Versión" Binding="{Binding Version}" Width="*" IsReadOnly="True"/><DataGridTextColumn Header="Origen" Binding="{Binding Source}" Width="*" IsReadOnly="True"/><DataGridTemplateColumn Header="Estado" Width="130" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusBadgeTemplate}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
-                </Grid>
-            </TabItem>
-
-            <!-- Historial -->
-            <TabItem Header="⇅  Cola">
-                <Grid Margin="12">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button x:Name="PauseQueueButton" Content="Pausar cola" Click="PauseQueueButton_Click"/>
-                        <Button x:Name="CancelQueueButton" Content="Cancelar pendientes" Click="CancelQueueButton_Click" Style="{StaticResource DangerButton}"/>
-                        <Button Content="Limpiar terminadas" Click="ClearQueueButton_Click"/>
-                        <TextBlock x:Name="QueueStatusText" Text="Sin operaciones" Margin="14,10,0,0" Foreground="{DynamicResource TextMuted}"/>
+                        <TextBlock Text="Acciones rápidas" Style="{StaticResource SectionTitle}" Margin="0,28,0,10"/>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4">
+                            <DockPanel>
+                                <Button x:Name="HomeRefreshButton" DockPanel.Dock="Right" Content="Buscar ahora" Click="HomeRefresh_Click" Style="{DynamicResource AccentButtonStyle}" MinWidth="130"/>
+                                <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="20" Margin="4,0,18,0"/>
+                                <StackPanel><TextBlock Text="Buscar actualizaciones" Style="{StaticResource Body}"/><TextBlock Text="Consulta en WinGet qué programas tienen una versión nueva." Style="{StaticResource Muted}"/></StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Crear punto" Click="CreateRestorePointButton_Click" MinWidth="130"/>
+                                <TextBlock Text="&#xEA18;" Style="{StaticResource Icon}" FontSize="20" Margin="4,0,18,0"/>
+                                <StackPanel><TextBlock Text="Crear un punto de restauración" Style="{StaticResource Body}"/><TextBlock Text="Recomendable antes de aplicar varios tweaks a la vez." Style="{StaticResource Muted}"/></StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Uid="6" Content="Ver reparaciones" Click="GoTo_Click" MinWidth="130"/>
+                                <TextBlock Text="&#xE90F;" Style="{StaticResource Icon}" FontSize="20" Margin="4,0,18,0"/>
+                                <StackPanel><TextBlock Text="Reparar Windows" Style="{StaticResource Body}"/><TextBlock Text="Archivos del sistema, red, DNS, Microsoft Store y fuentes de WinGet." Style="{StaticResource Muted}"/></StackPanel>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
-                    <DataGrid Grid.Row="1" x:Name="OperationsGrid" ItemsSource="{Binding Operations}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="120"/>
-                            <DataGridTextColumn Header="Aplicación" Binding="{Binding Name}" Width="2*"/>
-                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*"/>
-                            <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="150"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
+                </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="◷  Historial">
-                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Border Style="{StaticResource Card}" Margin="0,0,0,10"><Grid><TextBlock Text="Historial de operaciones" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}"/><Button x:Name="ClearHistoryButton" Content="Borrar historial" Click="ClearHistoryButton_Click" Style="{StaticResource DangerButton}" HorizontalAlignment="Right" Margin="0"/></Grid></Border><DataGrid Grid.Row="1" x:Name="HistoryGrid" ItemsSource="{Binding History}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="Fecha" Binding="{Binding Date, StringFormat=dd/MM/yyyy HH:mm:ss}" Width="145"/><DataGridTextColumn Header="Acción" Binding="{Binding Action}" Width="120"/><DataGridTextColumn Header="Aplicación / elemento" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="Resultado" Binding="{Binding Result}" Width="110"/><DataGridTextColumn Header="Detalles" Binding="{Binding Details}" Width="3*"/></DataGrid.Columns></DataGrid></Grid>
-            </TabItem>
-
-            <!-- Tweaks moderno -->
-            <TabItem Header="⚡  Mejoras Windows">
-                <Grid Margin="18">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,12,0">
-                        <StackPanel>
-                            <TextBlock Text="Mejoras Windows" FontSize="22" FontWeight="SemiBold"/>
-                            <TextBlock Text="Analiza antes de cambiar nada." Foreground="{DynamicResource TextMuted}" Margin="0,5,0,18"/>
-                            <Button Content="🌐 Red / TCP-IP" Tag="network" Click="ImprovementCategory_Click"/>
-                            <Button Content="💾 SSD / NVMe" Tag="storage" Click="ImprovementCategory_Click"/>
-                            <Button Content="⚙ CPU / Energía" Tag="power" Click="ImprovementCategory_Click"/>
-                            <Button Content="🚀 Inicio de Windows" Tag="startup" Click="ImprovementCategory_Click"/>
-                            <Separator Margin="0,16,0,12"/>
-                            <Button Content="Analizar todo" Click="AnalyzeAllImprovements_Click" Style="{StaticResource PrimaryButton}"/>
+            <!-- 1 · Actualizaciones -->
+            <TabItem>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button x:Name="RefreshButton" Tag="&#xE895;" Content="Buscar" ContentTemplate="{StaticResource IconButtonContent}" Click="RefreshButton_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="UpdateSelectedButton" Content="Actualizar" Click="UpdateSelectedButton_Click" Style="{DynamicResource AccentButtonStyle}"/>
                         </StackPanel>
-                    </Border>
-
-                    <Grid Grid.Column="1">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock x:Name="ImprovementTitle" Text="Red / TCP-IP avanzado" FontSize="22" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="ImprovementDescription" Text="Valor actual, recomendado, estado y riesgo." Foreground="{DynamicResource TextMuted}" Margin="0,5,0,0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Grid Grid.Row="1">
-                            <Grid x:Name="NetworkImprovementPanel">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="155"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="Analizar" Click="AnalyzeSelectedImprovement_Click" Style="{StaticResource PrimaryButton}"/>
-                                    <Button Content="Windows recomendado" Tag="default" Click="ImprovementProfile_Click"/>
-                                    <Button Content="Baja latencia / Gaming" Tag="gaming" Click="ImprovementProfile_Click"/>
-                                    <Button Content="Alto rendimiento / 10 Gb" Tag="10g" Click="ImprovementProfile_Click"/>
-                                    <Button Content="Restaurar red" Tag="restore" Click="ImprovementProfile_Click"/>
-                                </WrapPanel>
-                                <DataGrid Grid.Row="1" x:Name="TcpSettingsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionChanged="TcpSettingsGrid_SelectionChanged" MouseDoubleClick="TcpSettingsGrid_MouseDoubleClick">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Mejora" Binding="{Binding Name}" Width="2*"/>
-                                        <DataGridTextColumn Header="Valor actual" Binding="{Binding Current}" Width="*"/>
-                                        <DataGridTextColumn Header="Recomendado" Binding="{Binding Recommended}" Width="*"/>
-                                        <DataGridTextColumn Header="Cambio pendiente" Binding="{Binding PendingValue}" Width="*"/>
-                                        <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="*"/>
-                                        <DataGridTextColumn Header="Riesgo" Binding="{Binding Risk}" Width="*"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                                <Grid Grid.Row="2">
-                                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                    <TextBox x:Name="ImprovementDetails" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="12"/>
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                                        <Button Content="Descartar cambios" Click="DiscardTcpChanges_Click"/>
-                                        <Button x:Name="ApplyTcpChangesButton" Content="Aplicar cambios (0)" Click="ApplyTcpChanges_Click" Style="{StaticResource PrimaryButton}"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Grid>
-
-                            <Grid x:Name="StorageImprovementPanel" Visibility="Collapsed">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="Analizar almacenamiento" Tag="storage" Click="AnalyzeModuleButton_Click" Style="{StaticResource PrimaryButton}"/>
-                                    <Button Content="Activar TRIM" Tag="trim" Click="ApplyModuleAction_Click"/>
-                                </WrapPanel>
-                                <TextBox Grid.Row="1" x:Name="StorageDetails" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" Padding="12"/>
-                                <TextBlock Grid.Row="2" Text="Discos físicos, salud, espacio libre y estado de TRIM." Foreground="{DynamicResource TextMuted}" Margin="0,10,0,0"/>
-                            </Grid>
-
-                            <Grid x:Name="PowerImprovementPanel" Visibility="Collapsed">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="Analizar energía" Tag="power" Click="AnalyzeModuleButton_Click" Style="{StaticResource PrimaryButton}"/>
-                                    <Button Content="Equilibrado" Tag="power-balanced" Click="ApplyModuleAction_Click"/>
-                                    <Button Content="Alto rendimiento" Tag="power-high" Click="ApplyModuleAction_Click"/>
-                                </WrapPanel>
-                                <TextBox Grid.Row="1" x:Name="PowerDetails" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" Padding="12"/>
-                                <TextBlock Grid.Row="2" Text="Equilibrado es lo recomendado para uso general; Alto rendimiento puede elevar consumo y temperatura." Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                            </Grid>
-
-                            <Grid x:Name="StartupImprovementPanel" Visibility="Collapsed">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="Analizar inicio" Tag="startup" Click="AnalyzeModuleButton_Click" Style="{StaticResource PrimaryButton}"/>
-                                </WrapPanel>
-                                <TextBox Grid.Row="1" x:Name="StartupDetails" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" Padding="12"/>
-                                <TextBlock Grid.Row="2" Text="Esta versión analiza los elementos de inicio. La activación/desactivación individual se añadirá después." Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                            </Grid>
-                        </Grid>
+                        <StackPanel>
+                            <TextBlock Text="Actualizaciones" Style="{StaticResource PageTitle}"/>
+                            <TextBlock x:Name="CountText" Text="Pulsa Buscar para consultar WinGet." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,0,14,10">
+                        <CheckBox x:Name="SilentCheckBox" DockPanel.Dock="Right" Content="Sin ventanas del instalador"/>
+                        <CheckBox x:Name="SelectAllCheckBox" Content="Seleccionar todas" Click="SelectAllCheckBox_Click"/>
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="UpdatesGrid" ItemsSource="{Binding Updates}" Style="{StaticResource PlainList}" AutomationProperties.Name="Actualizaciones disponibles">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                                        <CheckBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Ver detalles" Click="UpdateDetails_Click"/>
+                                                <Separator/>
+                                                <MenuItem Header="Ignorar esta versión" Click="IgnoreUpdateVersion_Click"/>
+                                                <MenuItem Header="Ignorar siempre esta aplicación" Click="IgnoreUpdateApp_Click"/>
+                                            </ContextMenu>
+                                        </CheckBox.ContextMenu>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="Auto" MinWidth="110"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource Monogram}" Margin="0,0,12,0" Focusable="False"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Id}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0"><Run Text="{Binding InstalledVersion, Mode=OneWay}"/><Run Text="  →  "/><Run Text="{Binding AvailableVersion, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/></TextBlock>
+                                            <ContentControl Grid.Column="3" Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" VerticalAlignment="Center" Focusable="False"/>
+                                            <Button Grid.Column="4" Content="&#xE712;" FontFamily="{StaticResource IconFont}" Click="MoreButton_Click" ToolTip="Más opciones" AutomationProperties.Name="Más opciones" Margin="8,0,0,0" Background="Transparent" BorderThickness="0"/>
+                                        </Grid>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="UpdatesEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="36" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                            <TextBlock x:Name="UpdatesEmptyText" Text="Todavía no se han buscado actualizaciones" Style="{StaticResource Body}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        </StackPanel>
                     </Grid>
-                </Grid>
+                </DockPanel>
             </TabItem>
-            <TabItem Header="🛠  Optimización">
-                <Grid Margin="18">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="Optimización de Windows" FontSize="22" FontWeight="SemiBold"/>
-                            <TextBlock Text="Mejoras explicadas, reversibles y con estado actual." Foreground="{DynamicResource TextMuted}" Margin="0,5,0,0"/>
+
+            <!-- 2 · Instalar -->
+            <TabItem>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <CheckBox x:Name="InstallSilentCheckBox" Content="Sin ventanas del instalador" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                            <Button x:Name="InstallSelectedButton" Content="Instalar" Click="InstallSelectedButton_Click" Style="{DynamicResource AccentButtonStyle}"/>
                         </StackPanel>
-                    </Border>
-                    <DataGrid Grid.Row="1" x:Name="WindowsOptimizationsGrid" ItemsSource="{Binding WindowsOptimizations}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionChanged="WindowsOptimizationsGrid_SelectionChanged">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Área" Binding="{Binding Category}" Width="140"/>
-                            <DataGridTextColumn Header="Mejora" Binding="{Binding Name}" Width="2*"/>
-                            <DataGridTextColumn Header="Actual" Binding="{Binding Current}" Width="*"/>
-                            <DataGridTextColumn Header="Recomendado" Binding="{Binding Recommended}" Width="*"/>
-                            <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="*"/>
-                            <DataGridTextColumn Header="Riesgo" Binding="{Binding Risk}" Width="100"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Instalar aplicaciones" Style="{StaticResource PageTitle}"/>
+                            <TextBlock Text="Marca las que quieras y se instalan de una vez." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,14,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="200"/></Grid.ColumnDefinitions>
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock x:Name="OptimizationDetailTitle" Text="Selecciona una mejora" FontWeight="SemiBold" FontSize="17"/>
-                                <TextBlock x:Name="OptimizationDetailText" Text="Aquí verás qué hace, el valor actual y por qué se recomienda." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,5,12,0"/>
-                            </StackPanel>
-                            <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                <Button x:Name="ApplyOptimizationButton" Content="Aplicar" Click="ApplyOptimizationButton_Click" Style="{StaticResource PrimaryButton}"/>
-                                <Button x:Name="RestoreOptimizationButton" Content="Restaurar" Click="RestoreOptimizationButton_Click"/>
-                                <Button x:Name="RestartExplorerButton" Content="Reiniciar Explorer" Click="RestartExplorerButton_Click"/>
-                            </WrapPanel>
+                            <TextBox x:Name="CatalogFilterTextBox" TextChanged="CatalogFilter_Changed" KeyDown="CatalogFilterTextBox_KeyDown" AutomationProperties.Name="Buscar aplicaciones"/>
+                            <TextBlock Text="Filtra el catálogo, o pulsa Intro para buscar en todo WinGet" Style="{StaticResource Muted}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0">
+                                <TextBlock.Visibility><Binding Path="Text.Length" ElementName="CatalogFilterTextBox" Converter="{StaticResource ZeroToVisible}"/></TextBlock.Visibility>
+                            </TextBlock>
                         </Grid>
-                    </Border>
-                </Grid>
-            </TabItem>
-
-
-            <TabItem Header="☷  Tweaks de Windows">
-                <Grid Margin="8"><Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="#F8FBFF" BorderBrush="#D9E5F3" BorderThickness="0,0,1,0" Padding="8,12,14,8">
-                        <DockPanel><StackPanel DockPanel.Dock="Top"><TextBlock Text="Tweaks de Windows" FontSize="18" FontWeight="SemiBold" Foreground="#142E57" Margin="0,0,0,9"/><ComboBox x:Name="TweakCategoryComboBox" SelectionChanged="TweakCategoryComboBox_SelectionChanged" Margin="0,0,0,10"/><TextBlock Text="Perfiles de tweaks" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" Margin="0,10,0,7"/><Button Content="🖥  Mínimo (esencial)" Click="TweakMinimalButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button Content="🔧  Recomendado (equilibrado)" Click="TweakRecommendedButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button Content="⚡  Avanzado seguro" Click="TweakAdvancedButton_Click" Style="{StaticResource SoftButton}" Margin="0,0,0,6"/><Button Content="Limpiar selección" Click="TweakClearButton_Click" Margin="0,4,0,0"/></StackPanel><Border DockPanel.Dock="Bottom" Background="#EEF7FF" CornerRadius="8" Padding="11" Margin="0,12,0,0"><TextBlock Text="Cada tweak guarda el valor original antes de aplicarse para poder restaurarlo." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/></Border></DockPanel>
-                    </Border>
-                    <Grid Grid.Column="1" Margin="14,4,0,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <Grid Grid.Row="0" Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource Card}" Margin="0,0,8,0"><StackPanel Orientation="Horizontal"><Border Background="#E8F3FF" CornerRadius="20" Width="42" Height="42"><TextBlock Text="▦" FontSize="23" Foreground="#1685E8" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Margin="10,0,0,0"><TextBlock x:Name="TweakTotalCountText" Text="100" FontSize="22" FontWeight="Bold" Foreground="#096FD0"/><TextBlock Text="Ajustes disponibles" Foreground="{DynamicResource TextMuted}"/></StackPanel></StackPanel></Border>
-                            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,8,0" Background="#F1FFF6"><StackPanel Orientation="Horizontal"><TextBlock Text="✓" FontSize="27" Foreground="#16A34A"/><StackPanel Margin="10,0,0,0"><TextBlock x:Name="TweakAppliedCountText" Text="0" FontSize="22" FontWeight="Bold" Foreground="#0A8B38"/><TextBlock Text="Aplicados" Foreground="#31834B"/></StackPanel></StackPanel></Border>
-                            <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,8,0"><StackPanel Orientation="Horizontal"><TextBlock Text="●" FontSize="24" Foreground="#98A2B3"/><StackPanel Margin="10,0,0,0"><TextBlock x:Name="TweakPendingCountText" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/><TextBlock Text="Sin aplicar" Foreground="{DynamicResource TextMuted}"/></StackPanel></StackPanel></Border>
-                            <Border Grid.Column="3" Style="{StaticResource Card}" Margin="0,0,8,0" Background="#FFF8ED"><StackPanel Orientation="Horizontal"><TextBlock Text="⚠" FontSize="24" Foreground="#F59E0B"/><StackPanel Margin="10,0,0,0"><TextBlock x:Name="TweakRestartCountText" Text="0" FontSize="22" FontWeight="Bold" Foreground="#D66B00"/><TextBlock Text="Requieren reinicio" Foreground="#A65F14"/></StackPanel></StackPanel></Border>
-                            <Border Grid.Column="4" Style="{StaticResource Card}" Background="#FFF3F3"><StackPanel Orientation="Horizontal"><TextBlock Text="◆" FontSize="23" Foreground="#DC2626"/><StackPanel Margin="10,0,0,0"><TextBlock x:Name="TweakAdvancedCountText" Text="0" FontSize="22" FontWeight="Bold" Foreground="#C62929"/><TextBlock Text="Avanzados" Foreground="#A84B4B"/></StackPanel></StackPanel></Border>
-                        </Grid>
-                        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,10" Padding="10">
-                            <WrapPanel VerticalAlignment="Center">
-                                <TextBox x:Name="TweakSearchTextBox" Width="300" TextChanged="TweakSearchTextBox_TextChanged" ToolTip="Buscar por nombre, descripción o ID" Margin="0,0,8,0"/>
-                                <ComboBox x:Name="TweakRiskComboBox" Width="135" SelectionChanged="TweakFilter_SelectionChanged" Margin="0,0,8,0" SelectedIndex="0">
-                                    <ComboBoxItem Content="Todos"/><ComboBoxItem Content="Recomendado"/><ComboBoxItem Content="Opcional"/><ComboBoxItem Content="Avanzado"/>
-                                </ComboBox>
-                                <ComboBox x:Name="TweakStatusComboBox" Width="130" SelectionChanged="TweakFilter_SelectionChanged" Margin="0,0,8,0" SelectedIndex="0">
-                                    <ComboBoxItem Content="Todos"/><ComboBoxItem Content="Aplicado"/><ComboBoxItem Content="Sin aplicar"/><ComboBoxItem Content="Error"/>
-                                </ComboBox>
-                                <CheckBox x:Name="TweakFavoritesOnlyCheckBox" Content="⭐ Solo favoritos" Checked="TweakFilter_Changed" Unchecked="TweakFilter_Changed" Margin="4,0,14,0" VerticalAlignment="Center"/>
-                                <Button Content="⇧ Exportar perfil" Click="TweakExportButton_Click" Style="{StaticResource SoftButton}"/>
-                                <Button Content="⇩ Importar perfil" Click="TweakImportButton_Click" Style="{StaticResource SoftButton}"/>
-                                <Button Content="↻ Actualizar estado" Click="TweakRefreshButton_Click" Style="{StaticResource SoftButton}" Margin="0"/>
-                            </WrapPanel>
-                        </Border>
-                        <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="330"/></Grid.ColumnDefinitions>
-                            <DataGrid Grid.Column="0" x:Name="TweakGrid" ItemsSource="{Binding TweakView}" AutoGenerateColumns="False" CanUserAddRows="False" MouseDoubleClick="TweakGrid_MouseDoubleClick" Margin="0,0,10,0"><DataGrid.Columns><DataGridCheckBoxColumn Header="✓" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="42"/><DataGridCheckBoxColumn Header="⭐" Binding="{Binding IsFavorite, UpdateSourceTrigger=PropertyChanged}" Width="44"/><DataGridTextColumn Header="Ajuste" Binding="{Binding Name}" Width="2.2*" IsReadOnly="True"/><DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="1.25*" IsReadOnly="True"/><DataGridTemplateColumn Header="Nivel" Width="110" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding}" ContentTemplate="{StaticResource RiskBadgeTemplate}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Estado" Width="115" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusBadgeTemplate}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTextColumn Header="Reinicio" Binding="{Binding RequiresRestart}" Width="70" IsReadOnly="True"/><DataGridTextColumn Header="Ámbito" Binding="{Binding Scope}" Width="80" IsReadOnly="True"/></DataGrid.Columns></DataGrid>
-                            <StackPanel Grid.Column="1"><Border Style="{StaticResource Card}" Padding="14"><StackPanel><TextBlock Text="{Binding SelectedItem.Name, ElementName=TweakGrid, TargetNullValue=Selecciona un ajuste}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap"/><ContentControl Content="{Binding SelectedItem, ElementName=TweakGrid}" ContentTemplate="{StaticResource RiskBadgeTemplate}" Margin="0,8,0,10"/><TextBlock Text="{Binding SelectedItem.Description, ElementName=TweakGrid, TargetNullValue=Selecciona una fila para ver qué hace este ajuste.}" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,12"/><Separator/><Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Estado actual" Foreground="{DynamicResource TextMuted}"/><ContentControl Content="{Binding SelectedItem, ElementName=TweakGrid}" ContentTemplate="{StaticResource StatusBadgeTemplate}" Margin="0,4,0,9"/><TextBlock Text="Ámbito" Foreground="{DynamicResource TextMuted}"/><TextBlock Text="{Binding SelectedItem.Scope, ElementName=TweakGrid, TargetNullValue=—}" FontWeight="SemiBold"/></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="Requiere admin" Foreground="{DynamicResource TextMuted}"/><TextBlock Text="{Binding SelectedItem.RequiresAdmin, ElementName=TweakGrid, TargetNullValue=—}" FontWeight="SemiBold" Margin="0,4,0,9"/><TextBlock Text="Requiere reinicio" Foreground="{DynamicResource TextMuted}"/><TextBlock Text="{Binding SelectedItem.RequiresRestart, ElementName=TweakGrid, TargetNullValue=—}" FontWeight="SemiBold"/></StackPanel></Grid></StackPanel></Border><Border Style="{StaticResource Card}" Background="#F3F9FF" Margin="0,10,0,0"><StackPanel><TextBlock Text="ℹ  Información" FontWeight="SemiBold" Foreground="#126AC2"/><TextBlock Text="Los ajustes avanzados nunca se incluyen automáticamente. Crea un punto de restauración antes de cambios grandes." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,7,0,0"/></StackPanel></Border><Button Content="◉ Crear punto de restauración" Click="CreateRestorePointButton_Click" Style="{StaticResource SoftButton}" Margin="0,10,0,0"/></StackPanel>
-                        </Grid>
-                        <Border Grid.Row="3" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="10"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="TweakSummaryText" Text="0 aplicados · 0 ajustes disponibles" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/><Button Grid.Column="1" Content="Restaurar seleccionados" Click="TweakUndoButton_Click" Style="{StaticResource DangerButton}"/><Button Grid.Column="2" Content="Seleccionar recomendados" Click="TweakRecommendedButton_Click" Style="{StaticResource SoftButton}"/><Button Grid.Column="3" Content="✓ Aplicar seleccionados" Click="TweakApplyButton_Click" Style="{StaticResource SuccessButton}" Margin="0"/></Grid></Border>
+                        <Button Grid.Column="1" x:Name="WingetSearchButton" Tag="&#xE721;" Content="Buscar en WinGet" ContentTemplate="{StaticResource IconButtonContent}" Click="WingetSearchButton_Click" Margin="8,0"/>
+                        <ComboBox Grid.Column="2" x:Name="CategoryComboBox" SelectionChanged="CatalogFilter_Changed" HorizontalAlignment="Stretch" AutomationProperties.Name="Categoría"/>
                     </Grid>
-                </Grid>
-            </TabItem>
-
-            <!-- Reparar -->
-            <TabItem Header="🔧  Reparar Windows">
-                <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding RepairActions}" Margin="12"><ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Card}" Margin="0,0,0,9"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource TextMain}"/><TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,4,14,0"/></StackPanel><Button Grid.Column="1" Content="Ejecutar" Tag="{Binding Id}" Click="RepairRunButton_Click" Style="{StaticResource PrimaryButton}" Margin="0"/></Grid></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
-            </TabItem>
-
-            <TabItem Header="ⓘ  Ayuda">
-                <Grid Margin="22">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,12,0">
-                        <StackPanel>
-                            <TextBlock Text="Decyber Tools" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}"/>
-                            <TextBlock Text="Versión 3.5" FontSize="14" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,20"/>
-                            <TextBlock Text="Gestor visual de paquetes, actualizaciones y ajustes para Windows 11." FontSize="15" TextWrapping="Wrap" Foreground="{DynamicResource TextMain}"/>
-                            <Separator Margin="0,22,0,18"/>
-                            <TextBlock Text="Desarrollado por" Foreground="{DynamicResource TextMuted}"/>
-                            <TextBlock Text="Decybersec" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,3,0,16"/>
-                            <TextBlock Text="Basado en Microsoft WinGet y .NET / WPF." Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
-                            <TextBlock Text="© 2026 Decybersec" Foreground="{DynamicResource TextMuted}" Margin="0,18,0,0"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="1" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Proyecto" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}"/>
-                            <TextBlock Text="GitHub" FontWeight="SemiBold" Margin="0,18,0,3"/>
-                            <TextBlock Text="decybersecdotcom/DecyberTools" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
-                            <TextBlock Text="Sitio web" FontWeight="SemiBold" Margin="0,18,0,3"/>
-                            <TextBlock Text="decybersec.com" Foreground="{DynamicResource Accent}"/>
-                            <TextBlock Text="Información" FontWeight="SemiBold" Margin="0,18,0,3"/>
-                            <TextBlock Text="Decyber Tools no sustituye a WinGet: proporciona una interfaz gráfica y herramientas adicionales sobre el gestor de paquetes de Windows." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-            </TabItem>
-
-            <!-- Ajustes -->
-            <TabItem Header="⚙  Ajustes">
-                <Grid Margin="18">
-                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}" Margin="0,0,10,0">
-                        <StackPanel>
-                            <TextBlock Text="Comportamiento" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" Margin="0,0,0,14"/>
-                            <CheckBox x:Name="SettingsCheckUpdatesOnStartup" Content="Buscar actualizaciones al iniciar" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="SettingsSilentUpdates" Content="Actualizaciones silenciosas por defecto" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="SettingsSilentInstalls" Content="Instalaciones silenciosas por defecto" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="SettingsIncludeUnknown" Content="Incluir paquetes con versión desconocida" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="SettingsIncludePinned" Content="Mostrar paquetes fijados (pinned)" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="SettingsEnableNotifications" Content="Mostrar notificaciones de actualizaciones" Margin="0,0,0,18"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="SaveSettingsButton" Content="Guardar ajustes" Click="SaveSettingsButton_Click" Style="{StaticResource PrimaryButton}"/>
-                                <Button Content="Restablecer" Click="ResetSettingsButton_Click"/>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="Packs" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="2,0,12,0"/>
+                        <Button x:Name="BasicProfileButton" Content="PC básico" Click="BasicProfileButton_Click" Margin="0,0,6,0"/>
+                        <Button x:Name="TechProfileButton" Content="Técnico" Click="TechProfileButton_Click" Margin="0,0,6,0"/>
+                        <Button x:Name="NetworkProfileButton" Content="Redes" Click="NetworkProfileButton_Click" Margin="0,0,6,0"/>
+                        <Button x:Name="MediaProfileButton" Content="Multimedia" Click="MediaProfileButton_Click" Margin="0,0,18,0"/>
+                        <Button x:Name="ClearProfileButton" Content="Quitar selección" Click="ClearProfileButton_Click" Margin="0,0,6,0"/>
+                        <Button x:Name="RefreshCatalogButton" Content="Volver a comprobar" Click="RefreshCatalogButton_Click"/>
+                    </WrapPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="0,0,14,0">
+                            <StackPanel x:Name="SearchResultsPanel" Visibility="Collapsed" Margin="0,0,0,20">
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Content="Cerrar resultados" Click="CloseSearchButton_Click"/>
+                                    <TextBlock x:Name="SearchResultsTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <ItemsControl x:Name="SearchResultsGrid" ItemsSource="{Binding SearchResults}" ItemTemplate="{StaticResource SoftwareTile}" ItemsPanel="{StaticResource TilesPanel}" Focusable="False"/>
+                                <TextBlock Text="Catálogo" Style="{StaticResource SectionTitle}" Margin="0,20,0,0"/>
                             </StackPanel>
-                            <Separator Margin="0,18,0,14"/>
-                            <TextBlock Text="Actualizaciones ignoradas" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                            <TextBlock x:Name="IgnoredUpdatesText" Text="Ninguna" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8"/>
-                            <Button Content="Borrar lista de ignorados" Click="ClearIgnoredUpdates_Click" HorizontalAlignment="Left"/>
+                            <ItemsControl x:Name="CatalogGrid" ItemsSource="{Binding CatalogView}" ItemTemplate="{StaticResource SoftwareTile}" ItemsPanel="{StaticResource TilesPanel}" Focusable="False"/>
                         </StackPanel>
-                    </Border>
-                    <Border Grid.Column="1" Style="{StaticResource Card}">
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 3 · Instaladas -->
+            <TabItem>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button x:Name="RefreshInstalledButton" Tag="&#xE895;" Content="Recargar" ContentTemplate="{StaticResource IconButtonContent}" Click="RefreshInstalledButton_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="UninstallSelectedButton" Content="Desinstalar" Click="UninstallSelectedButton_Click" Style="{DynamicResource AccentButtonStyle}"/>
+                        </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="Acerca de V0.9" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}"/>
-                            <TextBlock Text="Gestor visual de WinGet + catálogo de software + mantenimiento + tweaks reversibles de Windows 11." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,10,0,0"/>
-                            <TextBlock Text="Novedades: modo oscuro, cola visible, actualizaciones ignorables, detalles de paquetes y avisos internos." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,12,0,0"/>
-                            <TextBlock Text="Las operaciones de la cola son secuenciales. Pausar detiene el inicio de la siguiente operación; no interrumpe un instalador que ya esté ejecutándose." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,12,0,0"/>
+                            <TextBlock Text="Aplicaciones instaladas" Style="{StaticResource PageTitle}"/>
+                            <TextBlock x:Name="InstalledCountText" Text="Programas detectados por WinGet en este equipo." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,14,10">
+                        <TextBox x:Name="InstalledFilterTextBox" TextChanged="InstalledFilterTextBox_TextChanged" AutomationProperties.Name="Buscar en instaladas"/>
+                        <TextBlock Text="Buscar por nombre o ID" Style="{StaticResource Muted}" FontSize="14" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0">
+                            <TextBlock.Visibility><Binding Path="Text.Length" ElementName="InstalledFilterTextBox" Converter="{StaticResource ZeroToVisible}"/></TextBlock.Visibility>
+                        </TextBlock>
+                    </Grid>
+                    <ListBox x:Name="InstalledGrid" ItemsSource="{Binding InstalledView}" Style="{StaticResource PlainList}" AutomationProperties.Name="Aplicaciones instaladas">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanUninstall}" AutomationProperties.Name="{Binding Name}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition Width="90"/><ColumnDefinition Width="Auto" MinWidth="90"/></Grid.ColumnDefinitions>
+                                        <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource Monogram}" Margin="0,0,12,0" Focusable="False"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Id}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Version}" Style="{StaticResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding SourceLabel}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                        <ContentControl Grid.Column="4" Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" VerticalAlignment="Center" Focusable="False"/>
+                                    </Grid>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 4 · Tweaks -->
+            <TabItem>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button Tag="&#xEA18;" Content="Punto de restauración" ContentTemplate="{StaticResource IconButtonContent}" Click="CreateRestorePointButton_Click" Margin="0,0,8,0"/>
+                            <Button Tag="&#xE8FD;" Content="Perfiles" ContentTemplate="{StaticResource IconButtonContent}" Click="MoreButton_Click">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Mínimo" ToolTip="Lo esencial: privacidad, anuncios y extensiones visibles" Click="TweakMinimalButton_Click"/>
+                                        <MenuItem Header="Recomendado" Click="TweakRecommendedButton_Click"/>
+                                        <MenuItem Header="Recomendado y opcional" ToolTip="Todo salvo los ajustes avanzados" Click="TweakAdvancedButton_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="Importar perfil…" Click="TweakImportButton_Click"/>
+                                        <MenuItem Header="Exportar perfil…" Click="TweakExportButton_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="Volver a leer el estado" Click="TweakRefreshButton_Click"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Tweaks" Style="{StaticResource PageTitle}"/>
+                            <TextBlock x:Name="TweakSummaryText" Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Cambios sin aplicar -->
+                    <Border DockPanel.Dock="Bottom" x:Name="TweakPendingBar" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16,10" Margin="0,10,0,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Descartar" Click="TweakClearButton_Click" Margin="0,0,8,0" MinWidth="100"/>
+                                <Button x:Name="TweakApplyButton" Content="Aplicar cambios" Click="TweakApplyButton_Click" Style="{DynamicResource AccentButtonStyle}" MinWidth="130"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TweakPendingText" Style="{StaticResource Body}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <ListBox x:Name="TweakCategoryList" Style="{StaticResource ChoiceList}" SelectionChanged="TweakFilter_SelectionChanged" Margin="0,0,12,0" AutomationProperties.Name="Categorías"/>
+                        <DockPanel Grid.Column="1">
+                            <Grid DockPanel.Dock="Top" Margin="0,0,14,10">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="176"/><ColumnDefinition Width="176"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid Grid.ColumnSpan="3" Margin="0,0,0,8">
+                                    <TextBox x:Name="TweakSearchTextBox" TextChanged="TweakSearchTextBox_TextChanged" AutomationProperties.Name="Buscar tweaks"/>
+                                    <TextBlock Text="Buscar un ajuste" Style="{StaticResource Muted}" FontSize="14" TextWrapping="NoWrap" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0">
+                                        <TextBlock.Visibility><Binding Path="Text.Length" ElementName="TweakSearchTextBox" Converter="{StaticResource ZeroToVisible}"/></TextBlock.Visibility>
+                                    </TextBlock>
+                                </Grid>
+                                <ComboBox Grid.Row="1" x:Name="TweakRiskComboBox" SelectionChanged="TweakFilter_SelectionChanged" Margin="0,0,8,0" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="Nivel">
+                                    <ComboBoxItem Content="Todos los niveles"/><ComboBoxItem Content="Recomendado"/><ComboBoxItem Content="Opcional"/><ComboBoxItem Content="Avanzado"/>
+                                </ComboBox>
+                                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="TweakStatusComboBox" SelectionChanged="TweakFilter_SelectionChanged" Margin="0,0,8,0" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="Estado">
+                                    <ComboBoxItem Content="Cualquier estado"/><ComboBoxItem Content="Aplicado"/><ComboBoxItem Content="Sin aplicar"/><ComboBoxItem Content="Error"/>
+                                </ComboBox>
+                                <CheckBox Grid.Row="1" Grid.Column="2" x:Name="TweakFavoritesOnlyCheckBox" Content="Favoritos" Checked="TweakFilter_Changed" Unchecked="TweakFilter_Changed" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid>
+                                <ListBox x:Name="TweakGrid" ItemsSource="{Binding TweakView}" Style="{StaticResource PlainList}" AutomationProperties.Name="Ajustes">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Card}" Padding="8,10,16,10">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                    <ToggleButton Style="{StaticResource FavoriteToggle}" IsChecked="{Binding IsFavorite}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Body}"/>
+                                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" Margin="0,1,0,6" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}"/>
+                                                        <WrapPanel>
+                                                            <ContentControl Content="{Binding Risk}" ContentTemplate="{StaticResource Badge}" Margin="0,0,6,0" Focusable="False"/>
+                                                            <ContentControl Content="Administrador" ContentTemplate="{StaticResource Badge}" Margin="0,0,6,0" Focusable="False" Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVisibility}}"/>
+                                                            <ContentControl Content="Pide reiniciar" ContentTemplate="{StaticResource Badge}" Margin="0,0,6,0" Focusable="False" Visibility="{Binding RequiresRestart, Converter={StaticResource BoolToVisibility}}"/>
+                                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                    <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanToggle}" Content="{Binding StateLabel}" Margin="16,0,0,0" AutomationProperties.Name="{Binding Name}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="TweaksEmpty" Text="Ningún ajuste coincide con los filtros" Style="{StaticResource Muted}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Grid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 5 · Rendimiento -->
+            <TabItem>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="Rendimiento" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Revisa el estado del equipo antes de cambiar nada." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,12"/>
+                        <ListBox x:Name="ImprovementSections" Style="{StaticResource ChoiceList}" SelectedIndex="0" SelectionChanged="ImprovementSections_SelectionChanged" AutomationProperties.Name="Apartados de rendimiento">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBoxItem Tag="summary" Content="Resumen"/><ListBoxItem Tag="network" Content="Red"/><ListBoxItem Tag="storage" Content="Discos"/><ListBoxItem Tag="power" Content="Energía"/><ListBoxItem Tag="startup" Content="Inicio de Windows"/>
+                        </ListBox>
+                    </StackPanel>
+                    <Grid>
+                        <ScrollViewer x:Name="SummaryImprovementPanel" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsControl x:Name="WindowsOptimizationsGrid" ItemsSource="{Binding WindowsOptimizations}" Focusable="False" Margin="0,0,14,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Card}" Margin="0,0,0,4">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                                    <Button Content="Reiniciar Explorer" Click="RestartExplorerButton_Click" Visibility="{Binding IsReversible, Converter={StaticResource BoolToVisibility}}" Margin="0,0,8,0"/>
+                                                    <Button Content="Restaurar" Click="RestoreOptimizationButton_Click" Visibility="{Binding CanRestore, Converter={StaticResource BoolToVisibility}}" Margin="0,0,8,0"/>
+                                                    <Button Content="{Binding ActionLabel}" Click="ApplyOptimizationButton_Click" MinWidth="100" Visibility="{Binding CanApply, Converter={StaticResource BoolToVisibility}}"/>
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" Style="{StaticResource Body}" Margin="0,0,10,0"/><ContentControl Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" Focusable="False"/></StackPanel>
+                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" Margin="0,3,0,6"/>
+                                                    <TextBlock Style="{StaticResource Muted}"><Run Text="Ahora: "/><Run Text="{Binding Current, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/><Run Text="   ·   Recomendado: "/><Run Text="{Binding Recommended, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/></TextBlock>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <DockPanel x:Name="NetworkImprovementPanel" Visibility="Collapsed">
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,14,0">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Descartar" Click="DiscardTcpChanges_Click" Margin="0,0,8,0" MinWidth="100"/>
+                                    <Button x:Name="ApplyTcpChangesButton" Content="Aplicar cambios" Click="ApplyTcpChanges_Click" IsEnabled="False" Style="{DynamicResource AccentButtonStyle}" MinWidth="130"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Volver a los valores de Windows" Click="RestoreNetwork_Click" Margin="0,0,8,0"/>
+                                    <Button Content="Ver salida técnica" Click="ShowNetworkOutput_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <ItemsControl x:Name="TcpSettingsGrid" ItemsSource="{Binding TcpSettings}" Focusable="False" Margin="0,0,14,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,4">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="190"/><ColumnDefinition Width="170"/></Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" Style="{StaticResource Body}" Margin="0,0,10,0"/><ContentControl Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" Focusable="False"/></StackPanel>
+                                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0">
+                                                        <TextBlock Text="{Binding Current}" Style="{StaticResource Body}" FontSize="13"/>
+                                                        <TextBlock Text="{Binding Recommended, StringFormat=Recomendado: {0}}" Style="{StaticResource Muted}"/>
+                                                    </StackPanel>
+                                                    <ComboBox Grid.Column="2" ItemsSource="{Binding Options}" SelectedItem="{Binding Choice}" VerticalAlignment="Center" HorizontalAlignment="Stretch" Visibility="{Binding IsEditable, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding Name}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+
+                        <DockPanel x:Name="StorageImprovementPanel" Visibility="Collapsed">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                <Button Content="Volver a analizar" Tag="storage" Click="AnalyzeModuleButton_Click" Margin="0,0,8,0"/>
+                                <Button Content="Activar TRIM" Tag="trim" Click="ApplyModuleAction_Click"/>
+                            </StackPanel>
+                            <TextBox x:Name="StorageDetails" IsReadOnly="True" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="14" AutomationProperties.Name="Estado de los discos"/>
+                        </DockPanel>
+                        <DockPanel x:Name="PowerImprovementPanel" Visibility="Collapsed">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                <Button Content="Volver a analizar" Tag="power" Click="AnalyzeModuleButton_Click" Margin="0,0,8,0"/>
+                                <Button Content="Usar Equilibrado" Tag="power-balanced" Click="ApplyModuleAction_Click" Margin="0,0,8,0"/>
+                                <Button Content="Usar Alto rendimiento" Tag="power-high" ToolTip="Puede subir el consumo y la temperatura" Click="ApplyModuleAction_Click"/>
+                            </StackPanel>
+                            <TextBox x:Name="PowerDetails" IsReadOnly="True" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="14" AutomationProperties.Name="Planes de energía"/>
+                        </DockPanel>
+                        <DockPanel x:Name="StartupImprovementPanel" Visibility="Collapsed">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                <Button Content="Volver a analizar" Tag="startup" Click="AnalyzeModuleButton_Click" Margin="0,0,8,0"/>
+                                <Button Content="Activar o desactivar en Windows" Click="OpenStartupSettings_Click"/>
+                            </StackPanel>
+                            <TextBox x:Name="StartupDetails" IsReadOnly="True" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="14" AutomationProperties.Name="Programas de inicio"/>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 6 · Reparar -->
+            <TabItem>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Text="Reparar Windows" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Herramientas propias de Windows para arreglar problemas comunes." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,16"/>
+                        <ItemsControl ItemsSource="{Binding RepairActions}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,4">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Ejecutar" Tag="{Binding Id}" Click="RepairRunButton_Click" MinWidth="100" Margin="16,0,0,0"/>
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" Margin="0,0,10,0"/>
+                                                    <ContentControl Content="{Binding Risk}" ContentTemplate="{StaticResource Badge}" Focusable="False" Margin="0,0,6,0"/>
+                                                    <ContentControl Content="Pide reiniciar" ContentTemplate="{StaticResource Badge}" Focusable="False" Visibility="{Binding RequiresRestart, Converter={StaticResource BoolToVisibility}}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 7 · Actividad -->
+            <TabItem>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button x:Name="LogButton" Tag="&#xE7C3;" Content="Ver registro" ContentTemplate="{StaticResource IconButtonContent}" Click="LogButton_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="ClearHistoryButton" Content="Borrar historial" Click="ClearHistoryButton_Click"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Actividad" Style="{StaticResource PageTitle}"/>
+                            <TextBlock Text="Lo que se está haciendo ahora y lo que ya se ha hecho." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border x:Name="QueuePanel" DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,14,16" Visibility="Collapsed">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="PauseQueueButton" Content="Pausar" Click="PauseQueueButton_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="CancelQueueButton" Content="Cancelar pendientes" Click="CancelQueueButton_Click" Margin="0,0,8,0"/>
+                                    <Button Content="Limpiar terminadas" Click="ClearQueueButton_Click"/>
+                                </StackPanel>
+                                <StackPanel><TextBlock Text="Cola" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="QueueStatusText" Style="{StaticResource Muted}"/></StackPanel>
+                            </DockPanel>
+                            <ListBox x:Name="OperationsGrid" ItemsSource="{Binding Operations}" Style="{StaticResource PlainList}" MaxHeight="220" AutomationProperties.Name="Cola de operaciones">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Type}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource Body}"/>
+                                            <ContentControl Grid.Column="2" Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" Focusable="False"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                         </StackPanel>
                     </Border>
-                </Grid>
+                    <Grid>
+                        <ListBox x:Name="HistoryGrid" ItemsSource="{Binding History}" Style="{StaticResource PlainList}" AutomationProperties.Name="Historial">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Padding="16,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Date, StringFormat=dd/MM/yyyy HH:mm}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Action}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="2"><TextBlock Text="{Binding Name}" Style="{StaticResource Body}"/><TextBlock Text="{Binding Details}" Style="{StaticResource Muted}"/></StackPanel>
+                                            <ContentControl Grid.Column="3" Content="{Binding Result}" ContentTemplate="{StaticResource Badge}" VerticalAlignment="Center" Margin="12,0,0,0" Focusable="False"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="Aquí aparecerá lo que instales, actualices o cambies" Style="{StaticResource Muted}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Visibility><Binding Path="History.Count" Converter="{StaticResource ZeroToVisible}"/></TextBlock.Visibility>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- 8 · Ajustes -->
+            <TabItem>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Text="Ajustes" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Los cambios se guardan al momento." Style="{StaticResource Muted}" FontSize="14" Margin="0,4,0,16"/>
+
+                        <TextBlock Text="Apariencia" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <ComboBox x:Name="SettingsTheme" DockPanel.Dock="Right" Width="190" SelectionChanged="Setting_Changed" AutomationProperties.Name="Tema">
+                                    <ComboBoxItem Tag="System" Content="Igual que Windows"/><ComboBoxItem Tag="Light" Content="Claro"/><ComboBoxItem Tag="Dark" Content="Oscuro"/>
+                                </ComboBox>
+                                <TextBlock Text="Tema" Style="{StaticResource Body}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+
+                        <TextBlock Text="Aplicaciones" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4"><CheckBox x:Name="SettingsCheckUpdatesOnStartup" Style="{StaticResource Switch}" Content="Buscar actualizaciones al abrir el programa" Click="Setting_Changed"/></Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4"><CheckBox x:Name="SettingsEnableNotifications" Style="{StaticResource Switch}" Content="Mostrar en el menú cuántas actualizaciones hay" Click="Setting_Changed"/></Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4"><CheckBox x:Name="SettingsSilentUpdates" Style="{StaticResource Switch}" Content="Actualizar sin mostrar las ventanas del instalador" Click="Setting_Changed"/></Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4"><CheckBox x:Name="SettingsSilentInstalls" Style="{StaticResource Switch}" Content="Instalar sin mostrar las ventanas del instalador" Click="Setting_Changed"/></Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4"><CheckBox x:Name="SettingsIncludeUnknown" Style="{StaticResource Switch}" Content="Incluir programas con versión desconocida" Click="Setting_Changed"/></Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,4"><CheckBox x:Name="SettingsIncludePinned" Style="{StaticResource Switch}" Content="Incluir programas fijados en WinGet" Click="Setting_Changed"/></Border>
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Vaciar lista" Click="ClearIgnoredUpdates_Click" MinWidth="100"/>
+                                <StackPanel><TextBlock Text="Actualizaciones ignoradas" Style="{StaticResource Body}"/><TextBlock x:Name="IgnoredUpdatesText" Style="{StaticResource Muted}"/></StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <TextBlock Text="Acerca de" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Sitio web" Tag="https://decybersec.com" Click="OpenLink_Click" Margin="0,0,8,0"/>
+                                    <Button Content="GitHub" Tag="https://github.com/decybersecdotcom/DecyberTools" Click="OpenLink_Click"/>
+                                </StackPanel>
+                                <StackPanel><TextBlock x:Name="AboutText" Style="{StaticResource Body}"/><TextBlock Text="© 2026 Decybersec. Funciona sobre Microsoft WinGet y .NET." Style="{StaticResource Muted}"/></StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Button Content="Restablecer ajustes" Click="ResetSettingsButton_Click" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
 
-        <Grid Grid.Row="2" Margin="0,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions><TextBlock x:Name="StatusText" Text="Preparado." Foreground="#617394" VerticalAlignment="Center"/><ProgressBar Grid.Column="1" x:Name="ProgressBar" Height="8" Minimum="0" Maximum="100" Value="0" VerticalAlignment="Center"/></Grid>
+        <!-- Barra de estado -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="26,8,24,9">
+            <DockPanel>
+                <ProgressBar x:Name="ProgressBar" DockPanel.Dock="Right" Width="260" Minimum="0" Maximum="100" VerticalAlignment="Center" Visibility="Hidden"/>
+                <TextBlock x:Name="StatusText" Text="Preparado." Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>
