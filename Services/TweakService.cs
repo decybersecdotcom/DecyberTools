@@ -23,7 +23,7 @@ public sealed class TweakService
         new("privacy-activity", "Privacidad", "Desactivar historial de actividad", "Evita publicar y cargar la actividad del usuario.", "Recomendado", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0), A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows\System", "UploadUserActivities", 0)]),
         new("privacy-apptrack", "Privacidad", "Desactivar seguimiento de inicio de apps", "Reduce el seguimiento usado para personalizar Inicio y Búsqueda.", "Recomendado", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackProgs", 0)]),
         new("privacy-speech", "Privacidad", "Desactivar reconocimiento de voz online", "Desactiva el consentimiento para el reconocimiento de voz en la nube.", "Recomendado", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy", "HasAccepted", 0)]),
-        new("privacy-input", "Privacidad", "Desactivar personalización de escritura", "Reduce la personalización de entrada y escritura.", "Recomendado", "Usuario", false, false, [A("HKCU", @"SOFTWARE\Policies\Microsoft\InputPersonalization", "AllowInputPersonalization", 0)]),
+        new("privacy-input", "Privacidad", "Desactivar personalización de escritura", "Reduce la personalización de entrada y escritura.", "Recomendado", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\InputPersonalization", "AllowInputPersonalization", 0)]),
         new("privacy-oobe", "Privacidad", "Ocultar experiencia de privacidad al iniciar sesión", "Evita que Windows vuelva a mostrar la experiencia de privacidad de OOBE.", "Opcional", "Equipo", true, false, [A("HKLM", @"SOFTWARE\Policies\Microsoft\Windows\OOBE", "DisablePrivacyExperience", 1)]),
 
         new("ads-silent", "Anuncios y sugerencias", "Bloquear instalaciones promocionadas", "Evita instalaciones silenciosas de aplicaciones sugeridas.", "Recomendado", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SilentInstalledAppsEnabled", 0)]),
@@ -252,7 +252,7 @@ public sealed class TweakService
             return new TweakOption
             {
                 Id = d.Id, Category = d.Category, Name = d.Name, Description = d.Description, Risk = d.Risk,
-                Scope = d.Scope, RequiresAdmin = d.Actions.Any(a => a.Hive == "HKLM"), RequiresRestart = d.Restart,
+                Scope = d.Scope, RequiresAdmin = d.Actions.Any(NeedsAdmin), RequiresRestart = d.Restart,
                 IsSupported = compatibility.Supported, CompatibilityNote = compatibility.Note
             };
         }).ToList();
@@ -298,8 +298,8 @@ public sealed class TweakService
                 if (d.Actions.FirstOrDefault(a => HasForeignType(a)) is { } foreign) throw new InvalidOperationException($"{foreign.Name} tiene un tipo de dato inesperado y no se modifica.");
                 SaveOriginalIfNeeded(backup, d);
                 SaveBackup(backup); // antes de escribir: si algo se interrumpe, el original no se pierde
-                foreach (var a in d.Actions.Where(a => a.Hive == "HKCU")) WriteValue(a, a.Value);
-                for (var i = 0; i < d.Actions.Length; i++) if (d.Actions[i].Hive == "HKLM") tokens.Add($"{d.Id}#{i}={d.Actions[i].Value}");
+                foreach (var a in d.Actions.Where(a => !NeedsAdmin(a))) WriteValue(a, a.Value);
+                for (var i = 0; i < d.Actions.Length; i++) if (NeedsAdmin(d.Actions[i])) tokens.Add($"{d.Id}#{i}={d.Actions[i].Value}");
             }
             catch (Exception ex) { errors[option] = Explain(ex); }
         }
@@ -315,7 +315,7 @@ public sealed class TweakService
                     var a = d.Actions[i];
                     if (!originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original)) throw new InvalidOperationException("no hay copia del valor original.");
                     if (original.Existed && original.Dword is null) throw new InvalidOperationException($"el valor original de {a.Name} no era numérico y no se puede restaurar.");
-                    if (a.Hive == "HKCU") WriteValue(a, original.Existed ? original.Dword : null);
+                    if (!NeedsAdmin(a)) WriteValue(a, original.Existed ? original.Dword : null);
                     else tokens.Add($"{d.Id}#{i}={(original.Existed ? original.Dword.ToString() : "-")}");
                 }
             }
@@ -398,16 +398,22 @@ public sealed class TweakService
 
     private static bool IsApplied(Def d) => d.Actions.All(a => ReadDword(a) == a.Value);
 
+    /// <summary>Valores de equipo y directivas del usuario: Windows solo deja que un administrador escriba en ellas.</summary>
+    private static bool NeedsAdmin(RegAction a) => a.Hive == "HKLM"
+        || a.Path.StartsWith(@"Software\Policies\", StringComparison.OrdinalIgnoreCase)
+        || a.Path.StartsWith(@"Software\Microsoft\Windows\CurrentVersion\Policies\", StringComparison.OrdinalIgnoreCase);
+
     private static RegistryKey Root(string hive) => hive == "HKLM" ? Registry.LocalMachine : Registry.CurrentUser;
     private static object? ReadValue(RegAction a) { using var key = Root(a.Hive).OpenSubKey(a.Path); return key?.GetValue(a.Name); }
     private static int? ReadDword(RegAction a) => ReadValue(a) as int?;
     private static bool HasForeignType(RegAction a) => ReadValue(a) is not (null or int);
 
     /// <summary>Escribe un DWORD, o elimina el valor si es null.</summary>
-    private static void WriteValue(RegAction a, int? value)
+    private static void WriteValue(RegAction a, int? value) => WriteValue(Root(a.Hive), a, value);
+    private static void WriteValue(RegistryKey root, RegAction a, int? value)
     {
-        if (value is int number) { using var key = Root(a.Hive).CreateSubKey(a.Path, true); key.SetValue(a.Name, number, RegistryValueKind.DWord); }
-        else { using var key = Root(a.Hive).OpenSubKey(a.Path, true); key?.DeleteValue(a.Name, false); }
+        if (value is int number) { using var key = root.CreateSubKey(a.Path, true); key.SetValue(a.Name, number, RegistryValueKind.DWord); }
+        else { using var key = root.OpenSubKey(a.Path, true); key?.DeleteValue(a.Name, false); }
     }
 
     // ---- Parte elevada -------------------------------------------------------------------------
@@ -422,7 +428,7 @@ public sealed class TweakService
     {
         try
         {
-            var psi = new ProcessStartInfo { FileName = Environment.ProcessPath!, UseShellExecute = true, Verb = "runas", Arguments = ElevatedArgument + " " + string.Join(" ", tokens) };
+            var psi = new ProcessStartInfo { FileName = Environment.ProcessPath!, UseShellExecute = true, Verb = "runas", Arguments = $"{ElevatedArgument} {CurrentSid()} " + string.Join(" ", tokens) };
             using var process = Process.Start(psi)!;
             await process.WaitForExitAsync();
             return process.ExitCode == 0 ? null : "no se pudo escribir en la configuración del equipo.";
@@ -431,16 +437,25 @@ public sealed class TweakService
         catch (Exception ex) { return ex.Message; }
     }
 
-    /// <summary>Se ejecuta ya elevado. Solo admite valores HKLM que estén definidos en esta lista.</summary>
-    public int RunElevatedChanges(IEnumerable<string> tokens)
+    private static string CurrentSid() { using var identity = System.Security.Principal.WindowsIdentity.GetCurrent(); return identity.User!.Value; }
+
+    /// <summary>
+    /// Se ejecuta ya elevado. Solo admite valores protegidos que estén definidos en esta lista. El primer argumento
+    /// es el SID de quien pidió el cambio: si el permiso lo da otra cuenta, HKCU sería el de esa otra cuenta.
+    /// </summary>
+    public int RunElevatedChanges(IEnumerable<string> arguments)
     {
+        var list = arguments.ToList();
+        if (list.Count == 0 || !System.Text.RegularExpressions.Regex.IsMatch(list[0], @"^S-1-[0-9-]{3,180}$")) return 1;
         var failures = 0;
-        foreach (var token in tokens)
+        foreach (var token in list.Skip(1))
         {
             try
             {
                 var (action, value) = ParseToken(token);
-                WriteValue(action, value);
+                if (action.Hive == "HKLM") { WriteValue(action, value); continue; }
+                using var user = Registry.Users.OpenSubKey(list[0], true) ?? throw new InvalidOperationException("Usuario no cargado.");
+                WriteValue(user, action, value);
             }
             catch { failures++; }
         }
@@ -452,7 +467,7 @@ public sealed class TweakService
         var match = System.Text.RegularExpressions.Regex.Match(token, @"^([a-z0-9-]+)#(\d{1,2})=(-|-?\d{1,10})$");
         if (!match.Success || !_unique.TryGetValue(match.Groups[1].Value, out var d)) throw new ArgumentException("Cambio no reconocido.");
         var index = int.Parse(match.Groups[2].Value);
-        if (index >= d.Actions.Length || d.Actions[index].Hive != "HKLM") throw new ArgumentException("Cambio no permitido.");
+        if (index >= d.Actions.Length || !NeedsAdmin(d.Actions[index])) throw new ArgumentException("Cambio no permitido.");
         return (d.Actions[index], match.Groups[3].Value == "-" ? null : int.Parse(match.Groups[3].Value));
     }
 

@@ -23,6 +23,8 @@
       <PublishReadyToRun>false</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
+    <!-- El lanzador se compila aparte, con .NET Framework (ver GENERAR-EXE.ps1). -->
+    <Compile Remove="Lanzador\**" />
     <Resource Include="Assets\DecyberTools.ico" />
   </ItemGroup>
 </Project>

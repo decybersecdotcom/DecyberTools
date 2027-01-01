@@ -27,3 +27,5 @@
 - Las columnas Versión del catálogo y de la búsqueda salían vacías.
 - Reiniciar Explorer lo dejaba abierto con permisos de administrador.
 - Crear un punto de restauración decía "creado" aunque Windows no creara ninguno (solo admite uno cada 24 horas). Si la Protección del sistema está desactivada, ahora ofrece activarla.
+- "Desactivar personalización de escritura", "Bloquear AutoRun" y "Escanear adjuntos" fallaban siempre: escriben en directivas que solo puede cambiar un administrador y no lo pedían.
+- Al arrancar se comprueba .NET Desktop Runtime 10. Si falta, se ofrece instalarlo con porcentaje y después se abre la aplicación. Si falta WinGet, se ofrece abrir su página en Microsoft Store.

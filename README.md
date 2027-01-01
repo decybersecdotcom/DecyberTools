@@ -20,7 +20,7 @@ El rediseño y las correcciones más recientes están en `CAMBIOS-REDISENO.md`.
 
 ## Compilar / generar EXE
 
-Requiere .NET SDK 10 para compilar y .NET Desktop Runtime 10 para ejecutar.
+Requiere .NET SDK 10 para compilar. Para ejecutar hace falta .NET Desktop Runtime 10: si no está, `DecyberTools.exe` ofrece descargarlo de Microsoft e instalarlo, y después abre la aplicación (que está en la carpeta `app`).
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass

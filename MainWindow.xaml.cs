@@ -112,6 +112,9 @@ public partial class MainWindow : Window
             {
                 SetWingetStatus(false, "WinGet no encontrado");
                 StatusText.Text = "WinGet no está disponible. Instala o actualiza App Installer.";
+                if (Dialogs.Confirm(this, "Para instalar y actualizar programas hace falta WinGet, que viene con «Instalador de aplicación» de Microsoft. Los tweaks y las reparaciones funcionan sin él.\n\nCuando lo instales, cierra y vuelve a abrir Decyber Tools.",
+                    "Falta WinGet en este equipo", "Abrir Microsoft Store"))
+                    Process.Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1") { UseShellExecute = true })?.Dispose();
                 return;
             }
             SetWingetStatus(true, $"WinGet {version}");

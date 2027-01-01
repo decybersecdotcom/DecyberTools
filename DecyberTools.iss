@@ -30,6 +30,13 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: unchecked
 
+; Hasta la V0.9 inicial la aplicacion estaba en la raiz; ahora esta en "app" y en la raiz queda el lanzador.
+[InstallDelete]
+Type: files; Name: "{app}\DecyberTools.dll"
+Type: files; Name: "{app}\DecyberTools.pdb"
+Type: files; Name: "{app}\DecyberTools.deps.json"
+Type: files; Name: "{app}\DecyberTools.runtimeconfig.json"
+
 [Files]
 Source: "dist\DecyberTools-V0.9\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
