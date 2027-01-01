@@ -36,6 +36,7 @@ La V0.9 fue el primer paquete con el nombre Decyber Tools. La numeración contin
 - 14 programas del catálogo ya no existían con ese identificador en WinGet: seis se han corregido, cuatro se instalan desde Microsoft Store (MusicBee, Avast, AVG y Avira) y cuatro enlazan a su web oficial (FileZilla, Eclipse IDE, Spybot y CDBurnerXP).
 - La aplicación busca en GitHub versiones nuevas de sí misma, las descarga y se actualiza con un botón. Se puede desactivar en Ajustes.
 - Packs: nuevo "Seguridad", y "Redes" y "Multimedia" ampliados.
+- Categoría y pack "Proton": Mail, VPN, Pass, Authenticator, Drive y Meet. Mail Bridge y Lumo están en la categoría.
 - Cortafuegos en el catálogo: Portmaster, simplewall, TinyWall (web oficial) y acceso al de Windows. El pack los muestra sin marcarlos, porque conviene usar solo uno.
 
 ## V0.9 (primer paquete público)

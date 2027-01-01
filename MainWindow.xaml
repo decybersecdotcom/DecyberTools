@@ -230,7 +230,8 @@
                         <ToggleButton x:Name="TechProfileButton" Content="Técnico" Click="TechProfileButton_Click" Margin="0,0,6,0"/>
                         <ToggleButton x:Name="NetworkProfileButton" Content="Redes" Click="NetworkProfileButton_Click" Margin="0,0,6,0"/>
                         <ToggleButton x:Name="MediaProfileButton" Content="Multimedia" Click="MediaProfileButton_Click" Margin="0,0,6,0"/>
-                        <ToggleButton x:Name="SecurityProfileButton" Content="Seguridad" Click="SecurityProfileButton_Click" Margin="0,0,18,0"/>
+                        <ToggleButton x:Name="SecurityProfileButton" Content="Seguridad" Click="SecurityProfileButton_Click" Margin="0,0,6,0"/>
+                        <ToggleButton x:Name="ProtonProfileButton" Content="Proton" Click="ProtonProfileButton_Click" Margin="0,0,18,0"/>
                         <Button x:Name="ClearProfileButton" Content="Quitar selección" Click="ClearProfileButton_Click" Margin="0,0,6,0"/>
                         <Button x:Name="RefreshCatalogButton" Content="Volver a comprobar" Click="RefreshCatalogButton_Click"/>
                     </WrapPanel>

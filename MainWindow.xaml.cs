@@ -455,6 +455,7 @@ public partial class MainWindow : Window
     private void NetworkProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(NetworkProfileButton, "PuTTY.PuTTY", "WinSCP.WinSCP", "WiresharkFoundation.Wireshark", "Insecure.Nmap", "Famatech.AdvancedIPScanner", "leeter.WinMTR");
     private void MediaProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(MediaProfileButton, "VideoLAN.VLC", "OBSProject.OBSStudio", "Spotify.Spotify", "Discord.Discord", "Telegram.TelegramDesktop", "Audacity.Audacity", "HandBrake.HandBrake", "GIMP.GIMP.3");
     private void SecurityProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(SecurityProfileButton, ["Malwarebytes.Malwarebytes", "DominikReichl.KeePass", "Bitwarden.Bitwarden", .. SoftwareCatalog.Firewalls]);
+    private void ProtonProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(ProtonProfileButton, "Proton.ProtonMail", "Proton.ProtonVPN", "Proton.ProtonPass", "Proton.ProtonAuthenticator", "Proton.ProtonDrive", "Proton.ProtonMeet");
     private void ClearProfileButton_Click(object sender, RoutedEventArgs e) { foreach (var item in Catalog) item.IsSelected = false; foreach (var item in SearchResults) item.IsSelected = false; StatusText.Text = "Selección vaciada."; UpdateInstallCounter(); }
     private void AllPacksButton_Click(object sender, RoutedEventArgs e) => ShowPack(AllPacksButton, null);
 
@@ -477,7 +478,7 @@ public partial class MainWindow : Window
     private void ShowPack(ToggleButton active, HashSet<string>? ids)
     {
         _pack = ids;
-        foreach (var button in new[] { AllPacksButton, BasicProfileButton, TechProfileButton, NetworkProfileButton, MediaProfileButton, SecurityProfileButton }) button.IsChecked = button == active;
+        foreach (var button in new[] { AllPacksButton, BasicProfileButton, TechProfileButton, NetworkProfileButton, MediaProfileButton, SecurityProfileButton, ProtonProfileButton }) button.IsChecked = button == active;
         CatalogView.Refresh();
     }
 
@@ -1310,7 +1311,7 @@ public partial class MainWindow : Window
         if (!busy) { OperationPanel.Visibility = OperationNext.Visibility = Visibility.Collapsed; _queueCancelled = _queuePaused = false; PauseQueueButton.Content = "Pausar"; }
         UpdateQueueStatus();
         CatalogGrid.IsEnabled = !busy; SearchResultsGrid.IsEnabled = !busy; WingetSearchButton.IsEnabled = !busy; CategoryComboBox.IsEnabled = !busy; CatalogFilterTextBox.IsEnabled = !busy; InstallSilentCheckBox.IsEnabled = !busy;
-        UpdateBannerButton.IsEnabled = !busy; AllPacksButton.IsEnabled = !busy; BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; SecurityProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
+        UpdateBannerButton.IsEnabled = !busy; AllPacksButton.IsEnabled = !busy; BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; SecurityProfileButton.IsEnabled = !busy; ProtonProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
         InstalledGrid.IsEnabled = !busy; RefreshInstalledButton.IsEnabled = !busy; InstalledFilterTextBox.IsEnabled = !busy;
         if (text is not null) StatusText.Text = text; UpdateCounters(); UpdateInstallCounter(); UpdateUninstallCounter();
     }
