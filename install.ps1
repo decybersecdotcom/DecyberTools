@@ -4,7 +4,7 @@ $ProgressPreference = "SilentlyContinue"
 function Fail([string]$Message) { Write-Host "ERROR: $Message" -ForegroundColor Red; exit 1 }
 $headers=@{"User-Agent"="DecyberTools-Installer"}
 try {$release=Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases/latest" -Headers $headers} catch {Fail "No se pudo consultar GitHub: $($_.Exception.Message)"}
-$setup=$release.assets|Where-Object {$_.name -match '^DecyberTools-Setup-.*\.exe$'}|Select-Object -First 1
+$setup=$release.assets|Where-Object {$_.name -eq 'WinGetbydecybersec-setup.exe'}|Select-Object -First 1
 $hashes=$release.assets|Where-Object {$_.name -eq 'SHA256SUMS.txt'}|Select-Object -First 1
 if(-not $setup){Fail "La release no contiene el instalador oficial."}; if(-not $hashes){Fail "Falta SHA256SUMS.txt."}
 $temp=Join-Path $env:TEMP ("DecyberTools-"+[guid]::NewGuid().ToString("N")); New-Item -ItemType Directory $temp|Out-Null

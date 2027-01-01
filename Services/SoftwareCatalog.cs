@@ -1,11 +1,46 @@
 ﻿using DecyberTools.Models;
+using Microsoft.Win32;
 
 namespace DecyberTools.Services;
 
 /// <summary>Aplicaciones que se ofrecen en la sección Instalar.</summary>
 public static class SoftwareCatalog
 {
-    public static IEnumerable<SoftwareItem> Create() => Entries.Select(e => new SoftwareItem { Name = e.Name, Id = e.Id, Category = e.Category, Description = e.Description });
+    public static IEnumerable<SoftwareItem> Create() => Entries.Select(e => new SoftwareItem { Name = e.Name, Id = e.Id, Category = e.Category, Description = e.Description })
+        .Append(new SoftwareItem { Name = "Firewall de Windows Defender", Id = WindowsFirewall, Category = "Seguridad", Description = "Ya instalado; suficiente para la mayoría", Website = "windowsdefender://network/" })
+        .Concat(WebEntries.Select(e => new SoftwareItem { Name = e.Name, Id = new Uri(e.Website).Host.Replace("www.", ""), Category = e.Category, Description = e.Description, Website = e.Website }));
+
+    public const string WindowsFirewall = "windows-firewall";
+
+    /// <summary>Cortafuegos: conviene tener uno solo, así que los packs los enseñan sin marcarlos.</summary>
+    public static readonly string[] Firewalls = ["Safing.Portmaster", "Henry++.simplewall", "tinywall.pados.hu", WindowsFirewall];
+
+    /// <summary>Programas que no están en WinGet: solo se enlaza la web de su autor.</summary>
+    private static readonly (string Name, string Website, string Category, string Description)[] WebEntries =
+    [
+        ("FileZilla", "https://filezilla-project.org/download.php?show_all=1", "Desarrollo", "Cliente FTP/SFTP"),
+        ("Eclipse IDE", "https://www.eclipse.org/downloads/", "Desarrollo", "IDE para Java"),
+        ("Spybot - Search & Destroy", "https://www.safer-networking.org/products/spybot-free-edition/", "Seguridad", "Antiespía"),
+        ("TinyWall", "https://tinywall.pados.hu/download.php", "Seguridad", "Cortafuegos: bloquea por defecto"),
+        ("CDBurnerXP", "https://cdburnerxp.se/", "Utilidades", "Grabación de discos"),
+    ];
+
+    /// <summary>Busca por nombre en la lista de programas de Windows. Devuelve la versión, "" si no consta o null si no está.</summary>
+    public static string? FindInstalledVersion(string name)
+    {
+        const string path = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+        foreach (var (hive, view) in new[] { (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32), (RegistryHive.CurrentUser, RegistryView.Default) })
+        {
+            using var root = RegistryKey.OpenBaseKey(hive, view);
+            using var list = root.OpenSubKey(path);
+            foreach (var id in list?.GetSubKeyNames() ?? [])
+            {
+                using var key = list!.OpenSubKey(id);
+                if (key?.GetValue("DisplayName") is string display && display.StartsWith(name, StringComparison.OrdinalIgnoreCase)) return key.GetValue("DisplayVersion") as string ?? "";
+            }
+        }
+        return null;
+    }
 
     private static readonly (string Name, string Id, string Category, string Description)[] Entries =
     [
@@ -27,12 +62,11 @@ public static class SoftwareCatalog
         ("AIMP", "AIMP.AIMP", "Multimedia", "Reproductor de música"),
         ("foobar2000", "PeterPawlowski.foobar2000", "Multimedia", "Reproductor de audio avanzado"),
         ("Winamp", "Winamp.Winamp", "Multimedia", "Reproductor multimedia clásico"),
-        ("MusicBee", "MusicBee.MusicBee", "Multimedia", "Gestor y reproductor musical"),
         ("Audacity", "Audacity.Audacity", "Multimedia", "Editor de audio"),
         ("K-Lite Codec Pack Full", "CodecGuide.K-LiteCodecPack.Full", "Multimedia", "Códecs de audio y vídeo"),
         ("GOM Player", "GOMLab.GOMPlayer", "Multimedia", "Reproductor de vídeo"),
         ("Spotify", "Spotify.Spotify", "Multimedia", "Cliente de Spotify"),
-        ("MediaMonkey", "Ventis.MediaMonkey", "Multimedia", "Organizador y reproductor musical"),
+        ("MediaMonkey", "VentisMedia.MediaMonkey.2024", "Multimedia", "Organizador y reproductor musical"),
         ("HandBrake", "HandBrake.HandBrake", "Multimedia", "Conversor de vídeo"),
         ("OBS Studio", "OBSProject.OBSStudio", "Multimedia", "Grabación y retransmisión de vídeo"),
         (".NET Desktop Runtime 8 x64", "Microsoft.DotNet.DesktopRuntime.8", "Runtimes .NET", "Runtime de escritorio .NET 8"),
@@ -75,32 +109,27 @@ public static class SoftwareCatalog
         ("CutePDF Writer", "AcroSoftware.CutePDFWriter", "Documentos", "Impresora virtual PDF"),
         ("Apache OpenOffice", "Apache.OpenOffice", "Documentos", "Suite ofimática libre"),
         ("Malwarebytes", "Malwarebytes.Malwarebytes", "Seguridad", "Antimalware"),
-        ("Avast Free Antivirus", "Avast.FreeAntivirus", "Seguridad", "Antivirus gratuito"),
-        ("AVG Antivirus Free", "AVG.Antivirus", "Seguridad", "Antivirus gratuito"),
-        ("Spybot Search & Destroy", "SaferNetworking.Spybot", "Seguridad", "Antispyware"),
-        ("Avira Free Security", "Avira.FreeSecurity", "Seguridad", "Suite de seguridad"),
         ("SUPERAntiSpyware", "SUPERAntiSpyware.SUPERAntiSpyware", "Seguridad", "Antispyware"),
         ("qBittorrent", "qBittorrent.qBittorrent", "Compartir archivos", "Cliente BitTorrent"),
         ("Dropbox", "Dropbox.Dropbox", "Nube", "Sincronización en la nube"),
         ("Google Drive", "Google.GoogleDrive", "Nube", "Sincronización de Google Drive"),
         ("Microsoft OneDrive", "Microsoft.OneDrive", "Nube", "Sincronización de OneDrive"),
-        ("SugarSync", "SugarSync.SugarSync", "Nube", "Copia y sincronización online"),
+        ("SugarSync", "IPVanish.SugarSync", "Nube", "Copia y sincronización online"),
         ("Evernote", "Evernote.Evernote", "Otros", "Notas y organización"),
-        ("Google Earth Pro", "Google.GoogleEarthPro", "Otros", "Globo terráqueo y mapas"),
+        ("Google Earth Pro", "Google.EarthPro", "Otros", "Globo terráqueo y mapas"),
         ("Steam", "Valve.Steam", "Gaming", "Cliente de Steam"),
         ("Epic Games Launcher", "EpicGames.EpicGamesLauncher", "Gaming", "Tienda y launcher de Epic"),
         ("KeePass 2", "DominikReichl.KeePass", "Seguridad", "Gestor de contraseñas"),
         ("Everything", "voidtools.Everything", "Utilidades", "Buscador de archivos ultrarrápido"),
         ("NVDA", "NVAccess.NVDA", "Accesibilidad", "Lector de pantalla"),
-        ("AnyDesk", "AnyDeskSoftwareGmbH.AnyDesk", "Utilidades", "Escritorio remoto"),
+        ("AnyDesk", "AnyDesk.AnyDesk", "Utilidades", "Escritorio remoto"),
         ("TeamViewer", "TeamViewer.TeamViewer", "Utilidades", "Acceso remoto"),
         ("ImgBurn", "LIGHTNINGUK.ImgBurn", "Utilidades", "Grabación de discos"),
         ("RealVNC Viewer", "RealVNC.VNCViewer", "Utilidades", "Visor VNC"),
         ("TightVNC", "GlavSoft.TightVNC", "Utilidades", "Escritorio remoto VNC"),
         ("TeraCopy", "CodeSector.TeraCopy", "Utilidades", "Copia avanzada de archivos"),
-        ("CDBurnerXP", "Canneverbe.CDBurnerXP", "Utilidades", "Grabación de discos"),
         ("Revo Uninstaller", "RevoUninstaller.RevoUninstaller", "Utilidades", "Desinstalador avanzado"),
-        ("Launchy", "JoshKarlin.Launchy", "Utilidades", "Lanzador mediante teclado"),
+        ("Launchy", "CodeJelly.Launchy", "Utilidades", "Lanzador mediante teclado"),
         ("WinDirStat", "WinDirStat.WinDirStat", "Utilidades", "Analizador de espacio en disco"),
         ("WizTree", "AntibodySoftware.WizTree", "Utilidades", "Analizador de espacio en disco"),
         ("Glary Utilities", "Glarysoft.GlaryUtilities", "Utilidades", "Herramientas de sistema"),
@@ -122,21 +151,29 @@ public static class SoftwareCatalog
         ("VC++ 2010 x86", "Microsoft.VCRedist.2010.x86", "VC++ Redistributables", "Runtime Visual C++ 2010 x86"),
         ("Python 3.14 x64", "Python.Python.3.14", "Desarrollo", "Lenguaje Python 3.14"),
         ("Git", "Git.Git", "Desarrollo", "Sistema de control de versiones"),
-        ("FileZilla", "TimKosse.FileZilla.Client", "Desarrollo", "Cliente FTP/SFTP"),
         ("WinSCP", "WinSCP.WinSCP", "Desarrollo", "Cliente SFTP/SCP/FTP"),
         ("PuTTY", "PuTTY.PuTTY", "Redes", "Cliente SSH y Telnet"),
         ("WinMerge", "WinMerge.WinMerge", "Desarrollo", "Comparar y fusionar archivos"),
-        ("Eclipse IDE", "EclipseFoundation.EclipseIDE", "Desarrollo", "IDE para Java"),
         ("Visual Studio Code", "Microsoft.VisualStudioCode", "Desarrollo", "Editor de código de Microsoft"),
         ("Cursor", "Anysphere.Cursor", "Desarrollo", "Editor de código con IA"),
+        ("Nmap", "Insecure.Nmap", "Redes", "Explorador de redes y puertos"),
+        ("Advanced IP Scanner", "Famatech.AdvancedIPScanner", "Redes", "Equipos conectados a la red local"),
+        ("WinMTR", "leeter.WinMTR", "Redes", "Diagnóstico de la ruta de red"),
         ("Wireshark", "WiresharkFoundation.Wireshark", "Redes", "Analizador de protocolos de red"),
         ("Rufus", "Rufus.Rufus", "Sistema", "Creación de USB arrancables"),
         ("Ventoy", "Ventoy.Ventoy", "Sistema", "USB multiboot para imágenes ISO"),
         ("Files", "FilesCommunity.Files", "Utilidades", "Explorador de archivos moderno para Windows"),
         ("LocalSend", "LocalSend.LocalSend", "Utilidades", "Transferencia local de archivos entre dispositivos"),
         ("Ditto", "Ditto.Ditto", "Utilidades", "Gestor avanzado del portapapeles"),
+        ("Portmaster", "Safing.Portmaster", "Seguridad", "Cortafuegos: ve qué se conecta"),
+        ("simplewall", "Henry++.simplewall", "Seguridad", "Cortafuegos muy ligero"),
         ("Bitwarden", "Bitwarden.Bitwarden", "Seguridad", "Gestor de contraseñas"),
         ("CrystalDiskInfo", "CrystalDewWorld.CrystalDiskInfo", "Sistema", "Información y salud SMART de discos"),
-        ("FxSound", "fxsound.fxsound", "Multimedia", "Mejora y ecualización de audio"),
+        // De Microsoft Store: WinGet las instala igual, con el identificador de la tienda.
+        ("MusicBee", "9P4CLT2RJ1RS", "Multimedia", "Gestor y reproductor de música"),
+        ("Avast Free Antivirus", "XPDNZJFNCR1B07", "Seguridad", "Antivirus gratuito"),
+        ("AVG AntiVirus Free", "XP8BX2DWV7TF50", "Seguridad", "Antivirus gratuito"),
+        ("Avira Security", "XPFD23M0L795KD", "Seguridad", "Antivirus gratuito"),
+        ("FxSound", "FxSound.FxSound", "Multimedia", "Mejora y ecualización de audio"),
     ];
 }

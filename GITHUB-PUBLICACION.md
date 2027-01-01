@@ -22,11 +22,8 @@ El script consulta la última Release, descarga el Setup, verifica SHA-256 y exi
 
 ## Release
 
-Publica como assets al menos:
+1. Sube los cambios a `main`. GitHub Actions comprueba que todo se genera y deja los archivos en la ejecución.
+2. Cambia `<Version>` en `DecyberTools.csproj`, que es el único sitio donde se indica. Crea una etiqueta con el mismo número (`v4.0.0`) y súbela. Se crea un **borrador** de Release con el Setup, el ZIP y `SHA256SUMS.txt`.
+3. Revisa el borrador en GitHub y pulsa Publicar.
 
-- `DecyberTools-Setup-V0.9.exe`
-- `DecyberTools-Portable-V0.9.zip`
-- `SHA256SUMS.txt`
-- `install.ps1`
-
-Antes de ofrecer `install.ps1` al público, el Setup debe estar firmado con un certificado Code Signing válido.
+`install.ps1` solo se incluye si el Setup está firmado, porque exige una firma válida.

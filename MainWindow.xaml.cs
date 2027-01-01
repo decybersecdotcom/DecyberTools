@@ -97,6 +97,7 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         App.WriteLog("Ventana cargada.");
+        if (_settings.UpdateApp) _ = CheckAppUpdateAsync(false);
         StatusText.Text = "Comprobando WinGet…";
         await Task.Yield();
         try
@@ -201,6 +202,7 @@ public partial class MainWindow : Window
         InstallSilentCheckBox.IsChecked = _settings.SilentInstalls;
         SettingsSilentUpdates.IsChecked = _settings.SilentUpdates;
         SettingsSilentInstalls.IsChecked = _settings.SilentInstalls;
+        SettingsUpdateApp.IsChecked = _settings.UpdateApp;
         SettingsCheckUpdatesOnStartup.IsChecked = _settings.CheckUpdatesOnStartup;
         SettingsIncludeUnknown.IsChecked = _settings.IncludeUnknown;
         SettingsIncludePinned.IsChecked = _settings.IncludePinned;
@@ -221,6 +223,14 @@ public partial class MainWindow : Window
             var installed = await _winget.GetInstalledIdsAsync(Catalog.Select(x => x.Id));
             foreach (var app in Catalog)
             {
+                if (app.IsPartOfWindows) { app.Status = "Viene con Windows"; continue; }
+                if (app.Website.Length > 0)
+                {
+                    var found = SoftwareCatalog.FindInstalledVersion(app.Name);
+                    app.InstalledVersion = found ?? "";
+                    app.Status = found is null ? "Web oficial" : "Instalado";
+                    continue;
+                }
                 app.InstalledVersion = installed.GetValueOrDefault(app.Id, "");
                 app.Status = installed.ContainsKey(app.Id) ? (WingetService.IsProtectedPackage(app.Id) ? "Protegido" : "Instalado") : "No instalado";
                 if (app.Status is "Instalado" or "Protegido") app.IsSelected = false;
@@ -442,8 +452,9 @@ public partial class MainWindow : Window
 
     private void BasicProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(BasicProfileButton, "Google.Chrome", "7zip.7zip", "VideoLAN.VLC", "voidtools.Everything", "Microsoft.PowerToys");
     private void TechProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(TechProfileButton, "7zip.7zip", "Notepad++.Notepad++", "Microsoft.PowerToys", "Git.Git", "Microsoft.VisualStudioCode", "PuTTY.PuTTY", "WinSCP.WinSCP", "Rufus.Rufus", "Ventoy.Ventoy");
-    private void NetworkProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(NetworkProfileButton, "PuTTY.PuTTY", "WinSCP.WinSCP", "WiresharkFoundation.Wireshark", "Microsoft.PowerToys");
-    private void MediaProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(MediaProfileButton, "VideoLAN.VLC", "OBSProject.OBSStudio", "Spotify.Spotify", "Discord.Discord", "Telegram.TelegramDesktop");
+    private void NetworkProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(NetworkProfileButton, "PuTTY.PuTTY", "WinSCP.WinSCP", "WiresharkFoundation.Wireshark", "Insecure.Nmap", "Famatech.AdvancedIPScanner", "leeter.WinMTR");
+    private void MediaProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(MediaProfileButton, "VideoLAN.VLC", "OBSProject.OBSStudio", "Spotify.Spotify", "Discord.Discord", "Telegram.TelegramDesktop", "Audacity.Audacity", "HandBrake.HandBrake", "GIMP.GIMP.3");
+    private void SecurityProfileButton_Click(object sender, RoutedEventArgs e) => ApplyProfile(SecurityProfileButton, ["Malwarebytes.Malwarebytes", "DominikReichl.KeePass", "Bitwarden.Bitwarden", .. SoftwareCatalog.Firewalls]);
     private void ClearProfileButton_Click(object sender, RoutedEventArgs e) { foreach (var item in Catalog) item.IsSelected = false; foreach (var item in SearchResults) item.IsSelected = false; StatusText.Text = "Selección vaciada."; UpdateInstallCounter(); }
     private void AllPacksButton_Click(object sender, RoutedEventArgs e) => ShowPack(AllPacksButton, null);
 
@@ -455,17 +466,18 @@ public partial class MainWindow : Window
         CatalogFilterTextBox.Clear();
         CategoryComboBox.SelectedIndex = 0;
         var wanted = ids.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in Catalog) item.IsSelected = item.CanInstall && wanted.Contains(item.Id);
+        foreach (var item in Catalog) item.IsSelected = item.CanInstall && wanted.Contains(item.Id) && !SoftwareCatalog.Firewalls.Contains(item.Id);
         ShowPack(button, wanted);
         var installed = Catalog.Count(x => wanted.Contains(x.Id) && !x.CanInstall);
-        StatusText.Text = $"{button.Content}: {Plural(wanted.Count, "programa", "programas")}, {Plural(installed, "ya instalado", "ya instalados")}, {Plural(wanted.Count - installed, "seleccionado", "seleccionados")}.";
+        StatusText.Text = $"{button.Content}: {Plural(wanted.Count, "programa", "programas")}, {Plural(installed, "ya instalado", "ya instalados")}, {Plural(Catalog.Count(x => x.IsSelected), "seleccionado", "seleccionados")}."
+            + (wanted.Overlaps(SoftwareCatalog.Firewalls) ? " Si quieres un cortafuegos, elige solo uno." : "");
         UpdateInstallCounter();
     }
 
     private void ShowPack(ToggleButton active, HashSet<string>? ids)
     {
         _pack = ids;
-        foreach (var button in new[] { AllPacksButton, BasicProfileButton, TechProfileButton, NetworkProfileButton, MediaProfileButton }) button.IsChecked = button == active;
+        foreach (var button in new[] { AllPacksButton, BasicProfileButton, TechProfileButton, NetworkProfileButton, MediaProfileButton, SecurityProfileButton }) button.IsChecked = button == active;
         CatalogView.Refresh();
     }
 
@@ -542,10 +554,31 @@ public partial class MainWindow : Window
         await RefreshCatalogStatusAsync();
     }
 
+    private void SoftwareTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: SoftwareItem { Website.Length: > 0 } item } box) return;
+        box.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
+        OpenWebsite(item);
+    }
+
+    private void OpenWebsite(SoftwareItem item)
+    {
+        if (item.IsPartOfWindows)
+        {
+            Process.Start(new ProcessStartInfo(item.Website) { UseShellExecute = true })?.Dispose();
+            StatusText.Text = "Abriendo Firewall y protección de red en Seguridad de Windows.";
+            return;
+        }
+        if (!Dialogs.Confirm(this, $"{item.Name} no está en WinGet, así que no se puede instalar desde aquí. Puedes descargarlo de la web de su autor:\n\n{item.Id}", "Descargar de la web oficial", "Abrir la web")) return;
+        Process.Start(new ProcessStartInfo(item.Website) { UseShellExecute = true })?.Dispose();
+        StatusText.Text = $"Web de {item.Name} abierta en el navegador.";
+    }
+
     private async void ContextInstall_Click(object sender, RoutedEventArgs e)
     {
         var item = MenuItemData<SoftwareItem>(sender);
         if (item is null || _busy) return;
+        if (item.Website.Length > 0) { OpenWebsite(item); return; }
         if (await _winget.IsInstalledAsync(item.Id))
         {
             item.Status = WingetService.IsProtectedPackage(item.Id) ? "Protegido" : "Instalado";
@@ -572,6 +605,7 @@ public partial class MainWindow : Window
     {
         var item = MenuItemData<SoftwareItem>(sender);
         if (item is null || _busy) return;
+        if (item.Website.Length > 0) { StatusText.Text = item.IsPartOfWindows ? "El firewall forma parte de Windows y no se desinstala." : $"{item.Name} se desinstala desde la sección Instaladas."; return; }
         if (!await _winget.IsInstalledAsync(item.Id))
         {
             item.Status = "No instalado";
@@ -1218,6 +1252,7 @@ public partial class MainWindow : Window
         {
             Theme = (string)((ComboBoxItem)SettingsTheme.SelectedItem).Tag,
             SilentUpdates = SettingsSilentUpdates.IsChecked == true, SilentInstalls = SettingsSilentInstalls.IsChecked == true,
+            UpdateApp = SettingsUpdateApp.IsChecked == true,
             CheckUpdatesOnStartup = SettingsCheckUpdatesOnStartup.IsChecked == true, IncludeUnknown = SettingsIncludeUnknown.IsChecked == true,
             IncludePinned = SettingsIncludePinned.IsChecked == true, EnableNotifications = SettingsEnableNotifications.IsChecked == true
         };
@@ -1275,7 +1310,7 @@ public partial class MainWindow : Window
         if (!busy) { OperationPanel.Visibility = OperationNext.Visibility = Visibility.Collapsed; _queueCancelled = _queuePaused = false; PauseQueueButton.Content = "Pausar"; }
         UpdateQueueStatus();
         CatalogGrid.IsEnabled = !busy; SearchResultsGrid.IsEnabled = !busy; WingetSearchButton.IsEnabled = !busy; CategoryComboBox.IsEnabled = !busy; CatalogFilterTextBox.IsEnabled = !busy; InstallSilentCheckBox.IsEnabled = !busy;
-        AllPacksButton.IsEnabled = !busy; BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
+        UpdateBannerButton.IsEnabled = !busy; AllPacksButton.IsEnabled = !busy; BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; SecurityProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
         InstalledGrid.IsEnabled = !busy; RefreshInstalledButton.IsEnabled = !busy; InstalledFilterTextBox.IsEnabled = !busy;
         if (text is not null) StatusText.Text = text; UpdateCounters(); UpdateInstallCounter(); UpdateUninstallCounter();
     }

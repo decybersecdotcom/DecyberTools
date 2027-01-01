@@ -15,10 +15,15 @@ public sealed class SoftwareItem : INotifyPropertyChanged
     public string Version { get; init; } = "";
     public string Source { get; init; } = "winget";
 
+    /// <summary>Página oficial de los programas que no están en WinGet. No se instalan solos: se abre la web.</summary>
+    public string Website { get; init; } = "";
+    /// <summary>Viene con Windows: la dirección abre su pantalla en Seguridad de Windows.</summary>
+    public bool IsPartOfWindows => Website.StartsWith("windowsdefender:", StringComparison.Ordinal);
+
     public bool IsSelected
     {
         get => _isSelected;
-        set { if (_isSelected != value) { _isSelected = value; OnPropertyChanged(); } }
+        set { if (Website.Length > 0) value = false; if (_isSelected != value) { _isSelected = value; OnPropertyChanged(); } }
     }
 
     public string Status

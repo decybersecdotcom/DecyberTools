@@ -21,8 +21,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Decyber Tools")]
 [assembly: AssemblyCompany("Decybersec")]
 [assembly: AssemblyCopyright("© 2026 Decybersec")]
-[assembly: AssemblyVersion("0.9.0.0")]
-[assembly: AssemblyFileVersion("0.9.0.0")]
+// La versión la añade GENERAR-EXE.ps1 a partir de DecyberTools.csproj.
 
 namespace DecyberTools.Lanzador
 {

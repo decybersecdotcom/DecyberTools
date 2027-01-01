@@ -11,7 +11,7 @@
 
             <!-- Aplicación del catálogo o resultado de búsqueda -->
             <DataTemplate x:Key="SoftwareTile">
-                <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanInstall}" ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Name}">
+                <CheckBox Style="{StaticResource SelectableCard}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanInstall}" Click="SoftwareTile_Click" ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Name}">
                     <CheckBox.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="Instalar" Click="ContextInstall_Click"/>
@@ -229,7 +229,8 @@
                         <ToggleButton x:Name="BasicProfileButton" Content="PC básico" Click="BasicProfileButton_Click" Margin="0,0,6,0"/>
                         <ToggleButton x:Name="TechProfileButton" Content="Técnico" Click="TechProfileButton_Click" Margin="0,0,6,0"/>
                         <ToggleButton x:Name="NetworkProfileButton" Content="Redes" Click="NetworkProfileButton_Click" Margin="0,0,6,0"/>
-                        <ToggleButton x:Name="MediaProfileButton" Content="Multimedia" Click="MediaProfileButton_Click" Margin="0,0,18,0"/>
+                        <ToggleButton x:Name="MediaProfileButton" Content="Multimedia" Click="MediaProfileButton_Click" Margin="0,0,6,0"/>
+                        <ToggleButton x:Name="SecurityProfileButton" Content="Seguridad" Click="SecurityProfileButton_Click" Margin="0,0,18,0"/>
                         <Button x:Name="ClearProfileButton" Content="Quitar selección" Click="ClearProfileButton_Click" Margin="0,0,6,0"/>
                         <Button x:Name="RefreshCatalogButton" Content="Volver a comprobar" Click="RefreshCatalogButton_Click"/>
                     </WrapPanel>
@@ -606,6 +607,15 @@
                                 <StackPanel><TextBlock x:Name="AboutText" Style="{StaticResource Body}"/><TextBlock Text="© 2026 Decybersec. Funciona sobre Microsoft WinGet y .NET." Style="{StaticResource Muted}"/></StackPanel>
                             </DockPanel>
                         </Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <DockPanel>
+                                <Button x:Name="CheckAppUpdateButton" DockPanel.Dock="Right" Content="Buscar ahora" Click="CheckAppUpdateButton_Click" MinWidth="100" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <StackPanel>
+                                    <CheckBox x:Name="SettingsUpdateApp" Style="{StaticResource Switch}" Content="Mantener Decyber Tools actualizado" Click="Setting_Changed"/>
+                                    <TextBlock x:Name="AppUpdateStatusText" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                         <Button Content="Restablecer ajustes" Click="ResetSettingsButton_Click" HorizontalAlignment="Left"/>
                     </StackPanel>
                 </ScrollViewer>
@@ -615,6 +625,17 @@
         <!-- Barra de estado -->
         <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="26,8,24,9">
             <StackPanel>
+            <!-- Versión nueva de Decyber Tools -->
+            <DockPanel x:Name="UpdateBanner" Margin="0,8,0,10" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
+                    <Button Content="Más tarde" Click="UpdateBannerLater_Click" Margin="0,0,8,0"/>
+                    <Button x:Name="UpdateBannerButton" Click="UpdateBannerButton_Click" Style="{DynamicResource AccentButtonStyle}"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Name="UpdateBannerTitle" Style="{StaticResource Body}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="UpdateBannerDetail" Style="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/>
+                </StackPanel>
+            </DockPanel>
             <!-- Operación en curso: visible desde cualquier sección -->
             <DockPanel x:Name="OperationPanel" Margin="0,8,0,10" Visibility="Collapsed">
                 <Button x:Name="StopQueueButton" DockPanel.Dock="Right" Content="Parar después de esta" Click="StopQueueButton_Click" VerticalAlignment="Center" Margin="24,0,0,0"/>

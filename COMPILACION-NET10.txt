@@ -1,4 +1,4 @@
-﻿Decyber Tools V0.9
+﻿Decyber Tools
 
 Compilación recomendada:
 - .NET SDK 10 instalado en el equipo de desarrollo.
@@ -11,7 +11,7 @@ Compilación recomendada:
 Esto evita descargar Microsoft.NET.ILLink.Tasks y runtime packs win-x64 durante publish.
 
 El equipo donde se ejecute Decyber Tools deberá tener instalado:
-.NET Desktop Runtime 10
+.NET Desktop Runtime 10 (si falta, DecyberTools.exe ofrece instalarlo)
 
 Comandos:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass

@@ -1,8 +1,16 @@
-﻿# Decyber Tools V0.9
+﻿# Decyber Tools
 
 Gestor visual de WinGet con tweaks reversibles y herramientas de mantenimiento para Windows 11, con tema claro y oscuro.
 
-El rediseño y las correcciones más recientes están en `CAMBIOS-REDISENO.md`.
+## Instalar
+
+1. Descarga `WinGetbydecybersec-setup.exe` desde [Releases](https://github.com/decybersecdotcom/DecyberTools/releases).
+2. Ábrelo y acepta el permiso de administrador. Como aún no lleva firma digital, Windows puede avisar: pulsa **Más información** y **Ejecutar de todas formas**.
+3. Abre Decyber Tools desde el menú Inicio. Si falta .NET Desktop Runtime 10, la aplicación ofrece instalarlo.
+
+Sin instalar: descarga `WinGetbydecybersec-portable.zip`, extráelo entero y abre `DecyberTools.exe`.
+
+El historial de cambios está en `CAMBIOS.md`.
 
 ## Novedades principales
 
@@ -30,7 +38,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 El ejecutable se genera en:
 
 ```text
-dist\DecyberTools-V0.9\DecyberTools.exe
+dist\DecyberTools\DecyberTools.exe
 ```
 
 ## Nota importante sobre Tweaks
@@ -40,13 +48,12 @@ Los ajustes de usuario se aplican en HKCU. Los ajustes de equipo (HKLM) solicita
 Los ajustes marcados como **Avanzado** no se incluyen automáticamente en los perfiles recomendados.
 
 
-## V0.9
+## Sobre los tweaks
 - Catálogo de **159 tweaks** (la lista anterior de 200 incluía 41 repetidos).
-- Se conserva la base funcional validada de V0.9.
 - Los ajustes avanzados pueden depender de la edición/build de Windows 11; la interfaz los marca por nivel de riesgo.
 - Antes de aplicar cambios masivos se recomienda crear un punto de restauración.
 
-## Novedades V0.9
+## Otras funciones
 
 - Favoritos de tweaks persistentes (columna ⭐ y filtro "Solo favoritos").
 - Filtro por nivel de riesgo y por estado.
@@ -62,7 +69,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\GENERAR-EXE.ps1
 ```
 
-Salida: `dist\DecyberTools-V0.9\DecyberTools.exe`
+Salida: `dist\DecyberTools\DecyberTools.exe`
 
 ### Generar Setup.exe
 
@@ -71,13 +78,12 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\GENERAR-INSTALADOR.ps1
 ```
 
-Si Inno Setup no está instalado, el script intenta instalarlo con WinGet. La salida será `installer\DecyberTools-Setup-V0.9.exe`.
+Si Inno Setup no está instalado, el script intenta instalarlo con WinGet. La salida será `installer\WinGetbydecybersec-setup.exe`.
 
 
-## V0.9 - Publicación segura
+## Publicación segura
 Incluye install.ps1, firma Authenticode, SHA-256, PREPARAR-RELEASE.ps1 y workflow de GitHub Actions. Consulta PUBLICACION-SEGURA.md.
 
+## Más
 
-## V0.9
-
-Modo oscuro, cola de operaciones, actualizaciones ignorables, detalles de paquetes, notificaciones y catálogo ampliado. Consulta `CAMBIOS-V0.9.md`.
+Modo oscuro, cola de operaciones, actualizaciones ignorables, detalles de paquetes, notificaciones y catálogo ampliado. Consulta `CAMBIOS.md`.

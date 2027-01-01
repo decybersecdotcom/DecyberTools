@@ -1,5 +1,7 @@
 ﻿#define MyAppName "Decyber Tools"
-#define MyAppVersion "0.9.0"
+#ifndef MyAppVersion
+  #error Usa GENERAR-INSTALADOR.ps1, que indica la version.
+#endif
 #define MyAppPublisher "Decybersec"
 #define MyAppExeName "DecyberTools.exe"
 
@@ -12,7 +14,7 @@ DefaultDirName={autopf}\Decyber Tools
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=installer
-OutputBaseFilename=DecyberTools-Setup-V0.9
+OutputBaseFilename=WinGetbydecybersec-setup
 SetupIconFile=Assets\DecyberTools.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
@@ -30,7 +32,7 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: unchecked
 
-; Hasta la V0.9 inicial la aplicacion estaba en la raiz; ahora esta en "app" y en la raiz queda el lanzador.
+; Hasta la 4.0 la aplicacion estaba en la raiz; ahora esta en "app" y en la raiz queda el lanzador.
 [InstallDelete]
 Type: files; Name: "{app}\DecyberTools.dll"
 Type: files; Name: "{app}\DecyberTools.pdb"
@@ -38,7 +40,7 @@ Type: files; Name: "{app}\DecyberTools.deps.json"
 Type: files; Name: "{app}\DecyberTools.runtimeconfig.json"
 
 [Files]
-Source: "dist\DecyberTools-V0.9\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\DecyberTools\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -46,3 +48,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Ejecutar {#MyAppName}"; Flags: nowait postinstall skipifsilent
+; Cuando lo lanza la propia aplicacion para actualizarse, se vuelve a abrir sin preguntar y sin permisos de administrador.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: IsUpdate
+
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:ACTUALIZAR|0}') = '1';
+end;
