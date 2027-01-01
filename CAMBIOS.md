@@ -2,6 +2,11 @@
 
 La V0.9 fue el primer paquete con el nombre Decyber Tools. La numeración continúa la de las versiones V3.x.
 
+## 4.0.2
+
+- Los tweaks que ya estaban activados antes de usar Decyber Tools también se pueden desactivar: se pone el valor normal de Windows y se avisa antes.
+- "Desactivar animaciones" no llegaba a aplicarse nunca: escribía el valor con otro tipo de dato.
+
 ## 4.0.1
 
 - El lanzador abre la aplicación con permisos normales aunque se use desde un PowerShell de administrador. Con esos permisos, WinGet podía fallar al instalar programas portables como Rufus o Ventoy.

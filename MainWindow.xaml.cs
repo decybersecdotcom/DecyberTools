@@ -1021,8 +1021,9 @@ public partial class MainWindow : Window
         var restore = TweakOptions.Where(x => x.IsSelected && x.IsApplied).ToList();
         if (apply.Count + restore.Count == 0) return;
 
-        var lines = apply.Select(x => "Activar: " + x.Name).Concat(restore.Select(x => "Restaurar: " + x.Name)).ToList();
+        var lines = apply.Select(x => "Activar: " + x.Name).Concat(restore.Select(x => (x.CanRestore ? "Restaurar: " : "Desactivar: ") + x.Name)).ToList();
         var message = string.Join("\n", lines.Take(12)) + (lines.Count > 12 ? $"\ny {lines.Count - 12} más" : "");
+        if (restore.Any(x => !x.CanRestore)) message += "\n\nLos que ya estaban activados antes de usar Decyber Tools no tienen copia: se pone el valor normal de Windows.";
         if (apply.Any(x => x.Risk == "Avanzado")) message += "\n\nHay ajustes avanzados: conviene crear antes un punto de restauración.";
         if (apply.Concat(restore).Any(x => x.RequiresAdmin)) message += "\n\nWindows pedirá permiso de administrador una sola vez.";
         if (!Dialogs.Confirm(this, message, lines.Count == 1 ? "¿Aplicar 1 cambio?" : $"¿Aplicar {lines.Count} cambios?", "Aplicar")) return;

@@ -67,7 +67,7 @@ dist\DecyberTools\DecyberTools.exe
 
 ## Nota importante sobre Tweaks
 
-Los ajustes de usuario se aplican en HKCU. Los ajustes de equipo (HKLM) solicitan UAC. Antes de aplicar por primera vez un tweak se guarda el valor original en el perfil local de Decyber Tools para permitir su restauración.
+Los ajustes de usuario se aplican en HKCU. Los ajustes de equipo (HKLM) solicitan UAC. Antes de aplicar por primera vez un tweak se guarda el valor original en el perfil local de Decyber Tools para permitir su restauración. Los que ya estaban activados antes no tienen copia: al desactivarlos se pone el valor normal de Windows, y se avisa antes.
 
 Los ajustes marcados como **Avanzado** no se incluyen automáticamente en los perfiles recomendados.
 

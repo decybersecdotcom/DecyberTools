@@ -39,7 +39,7 @@ public sealed class TweakOption : INotifyPropertyChanged
     }
 
     private bool _canRestore;
-    /// <summary>Hay copia del valor original, así que el ajuste se puede desactivar.</summary>
+    /// <summary>Hay copia del valor original. Si no la hay, al desactivar se pone el valor normal de Windows.</summary>
     public bool CanRestore
     {
         get => _canRestore;
@@ -55,10 +55,10 @@ public sealed class TweakOption : INotifyPropertyChanged
         set => IsSelected = value != IsApplied;
     }
 
-    public bool CanToggle => IsSupported && (!IsApplied || CanRestore);
+    public bool CanToggle => IsSupported;
     public bool HasDescription => Description.Length > 0 && !Description.Equals(Name, StringComparison.OrdinalIgnoreCase);
     public string StateLabel => IsSelected ? "Pendiente" : IsApplied ? "Activado" : Status == "Sin aplicar" ? "Desactivado" : Status;
-    public string Note => !IsSupported ? CompatibilityNote : IsApplied && !CanRestore ? "Ya estaba así: no hay valor original que restaurar" : "";
+    public string Note => !IsSupported ? CompatibilityNote : IsApplied && !CanRestore ? "Ya estaba así: al desactivarlo se pone el valor normal de Windows" : "";
 
     private void NotifyState()
     {

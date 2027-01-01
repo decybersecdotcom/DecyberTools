@@ -83,7 +83,7 @@ public sealed class TweakService
         new("explorer-compressedcolor", "Explorador e interfaz", "Colorear archivos comprimidos/cifrados", "Muestra archivos NTFS comprimidos o cifrados con color.", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowEncryptCompressedColor", 1)]),
         new("explorer-syncprovider", "Explorador e interfaz", "Ocultar avisos de proveedor de sincronización", "Reduce mensajes promocionales del Explorador relacionados con servicios en la nube.", "Recomendado", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowSyncProviderNotifications", 0)]),
         new("explorer-separateprocess", "Explorador e interfaz", "Abrir ventanas del Explorador en proceso separado", "Aísla ventanas del Explorador para mejorar estabilidad a costa de algo de memoria.", "Opcional", "Usuario", false, true, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "SeparateProcess", 1)]),
-        new("ui-animations", "Explorador e interfaz", "Reducir animaciones de Windows", "Desactiva animaciones de minimizar y maximizar ventanas.", "Opcional", "Usuario", false, false, [A("HKCU", @"Control Panel\Desktop\WindowMetrics", "MinAnimate", 0)]),
+        new("ui-animations", "Explorador e interfaz", "Reducir animaciones de Windows", "Desactiva animaciones de minimizar y maximizar ventanas.", "Opcional", "Usuario", false, false, [T("HKCU", @"Control Panel\Desktop\WindowMetrics", "MinAnimate", "0")]),
         new("start-recent", "Inicio", "Ocultar elementos recientes en Inicio", "Evita mostrar elementos abiertos recientemente en Inicio, listas de accesos directos y Explorador.", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackDocs", 0)]),
         new("start-morepins", "Inicio", "Mostrar más elementos anclados", "Configura Inicio para priorizar elementos anclados cuando la versión lo admite.", "Opcional", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_Layout", 1)]),
         new("start-accountnotifications", "Inicio", "Desactivar notificaciones de cuenta en Inicio", "Reduce avisos y promociones de cuenta dentro del menú Inicio.", "Recomendado", "Usuario", false, false, [A("HKCU", @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_AccountNotifications", 0)]),
@@ -328,6 +328,7 @@ public sealed class TweakService
         {
             var lines = new List<string> { $@"{a.Hive}\{a.Path}", $"  Valor:     {(a.Name.Length == 0 ? "(Predeterminado)" : a.Name)}", $"  Ahora:     {Show(ReadValue(a))}", $"  Activado:  {Show(a.Expected)}" };
             if (originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original)) lines.Add($"  Original:  {(original.Existed ? Show(original.Value) : "no existía")}");
+            else if (Equals(ReadValue(a), a.Expected)) lines.Add($"  Al desactivar: {(WindowsDefault(a) is { } normal ? Show(normal) : "se quita")} (valor normal de Windows)");
             return string.Join(Environment.NewLine, lines);
         }));
     }
@@ -371,7 +372,7 @@ public sealed class TweakService
                 for (var i = 0; i < d.Actions.Length; i++)
                 {
                     var a = d.Actions[i];
-                    if (!originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original)) throw new InvalidOperationException("no hay copia del valor original.");
+                    var original = OriginalOrDefault(originals, a);
                     if (original.Existed && (original.Value is null || NeedsAdmin(a) && original.Dword is null)) throw new InvalidOperationException($"el valor original de {a.Name} es de un tipo que no se puede restaurar.");
                     if (!NeedsAdmin(a)) WriteValue(a, original.Existed ? original.Value : null);
                     else tokens.Add($"{d.Id}#{i}={(original.Existed ? original.Dword.ToString() : "-")}");
@@ -391,7 +392,7 @@ public sealed class TweakService
         foreach (var option in restore)
         {
             var d = _unique[option.Id];
-            if (!errors.ContainsKey(option) && !d.Actions.All(a => originals[ValueKey(a.Hive, a.Path, a.Name)] is var o && Equals(ReadValue(a), o.Existed ? o.Value : null)))
+            if (!errors.ContainsKey(option) && !d.Actions.All(a => OriginalOrDefault(originals, a) is var o && Equals(ReadValue(a), o.Existed ? o.Value : null)))
                 errors[option] = elevationError ?? "Windows no ha aceptado el cambio.";
             if (errors.ContainsKey(option)) continue;
             ok++;
@@ -545,6 +546,35 @@ public sealed class TweakService
         var result = new Dictionary<string, RegistryBackup>();
         foreach (var entry in backup.Values.SelectMany(x => x)) result.TryAdd(ValueKey(entry.Hive, entry.Path, entry.Name), entry);
         return result;
+    }
+
+    private static RegistryBackup OriginalOrDefault(Dictionary<string, RegistryBackup> originals, RegAction a) =>
+        originals.TryGetValue(ValueKey(a.Hive, a.Path, a.Name), out var original) ? original
+            : WindowsDefault(a) is { } value ? new RegistryBackup { Hive = a.Hive, Path = a.Path, Name = a.Name, Existed = true, Dword = value as int?, Text = value as string }
+            : new RegistryBackup { Hive = a.Hive, Path = a.Path, Name = a.Name };
+
+    /// <summary>
+    /// Valor normal de Windows para los ajustes que ya estaban activados y no tienen copia. Null significa quitarlo.
+    /// Las directivas siempre se quitan. También los valores que Windows no trae y los que al ponerse a 1
+    /// encenderían algo que de fábrica no está encendido, como el historial del portapapeles o el reconocimiento de voz en línea.
+    /// </summary>
+    private static object? WindowsDefault(RegAction a)
+    {
+        if (a.Path.Contains(@"\Policies\", StringComparison.OrdinalIgnoreCase) || a.Path.Contains(@"\CLSID\", StringComparison.OrdinalIgnoreCase) || a.Path.Contains(@"\Office\", StringComparison.OrdinalIgnoreCase)) return null;
+        return a.Name switch
+        {
+            "Hidden" or "LaunchTo" or "SearchboxTaskbarMode" => 2,
+            "VisualFXSetting" or "GameDVR_FSEBehaviorMode" or "TaskbarGlomLevel" or "MMTaskbarGlomLevel" => 0,
+            "HwSchMode" => 1,
+            "MinAnimate" or "MouseSpeed" => "1",
+            "MouseThreshold1" => "6",
+            "MouseThreshold2" => "10",
+            "Flags" => "510",
+            "HasAccepted" or "EnableClipboardHistory" or "CloudClipboardAutomaticUpload" or "IsContinuousInnovationOptedIn" or "SlideshowEnabled"
+                or "NumberOfSIUFInPeriod" or "StartupDelayInMSec" or "LastActiveClick" or "DisableWpbtExecution" or "PowerThrottlingOff"
+                or "DisplayParameters" or "DisableEmoticon" or "DisableClickToDo" or "ShouldPrelaunchFileExplorer" => null,
+            _ => a.Expected switch { 0 => 1, 1 => 0, _ => null }
+        };
     }
 
     private static void SaveOriginalIfNeeded(Dictionary<string, List<RegistryBackup>> backup, Def d)
