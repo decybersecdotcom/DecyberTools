@@ -6,7 +6,8 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $api = 'https://api.github.com/repos/decybersecdotcom/DecyberTools/releases/latest'
+    # Se usa la web y no la API: la API solo admite 60 consultas por hora desde cada conexion.
+    $latest = 'https://github.com/decybersecdotcom/DecyberTools/releases/latest'
     $downloads = 'https://github.com/decybersecdotcom/DecyberTools/releases/download/'
     $zipName = 'WinGetbydecybersec-portable.zip'
     $base = Join-Path $env:LOCALAPPDATA 'DecyberTools\portable'
@@ -22,10 +23,17 @@
     try {
         if (-not [Environment]::Is64BitOperatingSystem) { throw 'Decyber Tools necesita Windows de 64 bits.' }
         Write-Host 'Buscando la ultima version de Decyber Tools...' -ForegroundColor Cyan
-        try { $release = Invoke-RestMethod $api -Headers $headers -UseBasicParsing }
+        try {
+            # GitHub responde con la direccion de la ultima version: .../releases/tag/v4.0.0
+            $request = [Net.WebRequest]::Create($latest)
+            $request.AllowAutoRedirect = $false
+            $request.UserAgent = $headers['User-Agent']
+            $request.Timeout = 20000
+            $response = $request.GetResponse()
+            $location = [string]$response.Headers['Location']
+            $response.Close()
+        }
         catch {
-            $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
-            if ($status -eq 404) { throw 'Todavia no hay ninguna version publicada en GitHub.' }
             if ($saved = Find-Saved) {
                 Write-Host "No se pudo consultar GitHub. Se abre la version guardada: $($saved.Name)" -ForegroundColor Yellow
                 Open-App $saved.FullName
@@ -34,18 +42,15 @@
             throw "No se pudo consultar GitHub: $($_.Exception.Message)"
         }
 
-        $tag = [string]$release.tag_name
+        if ($location -notmatch '/releases/tag/') { throw 'Todavia no hay ninguna version publicada en GitHub.' }
+        $tag = ($location -split '/releases/tag/', 2)[1]
         if ($tag -notmatch '^v?\d+(\.\d+){1,3}$') { throw "Version no reconocida: $tag" }
-        $zip = $release.assets | Where-Object { $_.name -eq $zipName } | Select-Object -First 1
-        $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
-        if (-not $zip -or -not $sums) { throw 'A la version publicada le faltan archivos.' }
-        foreach ($file in $zip, $sums) { if (-not ([string]$file.browser_download_url).StartsWith($downloads)) { throw 'La descarga no es del repositorio oficial.' } }
 
         New-Item -ItemType Directory $base -Force | Out-Null
         $temp = Join-Path $base ('tmp-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory $temp | Out-Null
         $sumsPath = Join-Path $temp 'SHA256SUMS.txt'
-        Invoke-WebRequest $sums.browser_download_url -OutFile $sumsPath -Headers $headers -UseBasicParsing
+        Invoke-WebRequest "$downloads$tag/SHA256SUMS.txt" -OutFile $sumsPath -Headers $headers -UseBasicParsing
         $expected = Get-Content $sumsPath | ForEach-Object { if ($_ -match ('^([0-9A-Fa-f]{64})\s+\*?' + [regex]::Escape($zipName) + '$')) { $Matches[1].ToUpperInvariant() } } | Select-Object -First 1
         if (-not $expected) { throw 'La version publicada no incluye el SHA-256 del ZIP.' }
 
@@ -54,7 +59,7 @@
         if (-not ((Test-Path $mark) -and (Get-Content $mark -TotalCount 1) -eq $expected -and (Test-Path (Join-Path $folder 'DecyberTools.exe')))) {
             Write-Host "Descargando Decyber Tools $tag..." -ForegroundColor Cyan
             $zipPath = Join-Path $temp $zipName
-            Invoke-WebRequest $zip.browser_download_url -OutFile $zipPath -Headers $headers -UseBasicParsing
+            Invoke-WebRequest "$downloads$tag/$zipName" -OutFile $zipPath -Headers $headers -UseBasicParsing
             if ((Get-FileHash $zipPath -Algorithm SHA256).Hash -ne $expected) { throw 'El SHA-256 no coincide: el archivo llego mal o se ha modificado. No se abre.' }
             Write-Host 'SHA-256 correcto.' -ForegroundColor Green
             $new = Join-Path $temp 'app'
