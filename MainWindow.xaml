@@ -185,7 +185,7 @@
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Style="{StaticResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0"><Run Text="{Binding InstalledVersion, Mode=OneWay}"/><Run Text="  →  "/><Run Text="{Binding AvailableVersion, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/></TextBlock>
                                             <ContentControl Grid.Column="3" Content="{Binding Status}" ContentTemplate="{StaticResource Badge}" VerticalAlignment="Center" Focusable="False"/>
-                                            <Button Grid.Column="4" Content="&#xE712;" FontFamily="{StaticResource IconFont}" Click="MoreButton_Click" ToolTip="Más opciones" AutomationProperties.Name="Más opciones" Margin="8,0,0,0" Background="Transparent" BorderThickness="0"/>
+                                            <Button Grid.Column="4" Click="MoreButton_Click" ToolTip="Más opciones" AutomationProperties.Name="Más opciones" Margin="8,0,0,0" Background="Transparent" BorderThickness="0"><TextBlock Text="&#xE712;" Style="{StaticResource Icon}" FontSize="14"/></Button>
                                         </Grid>
                                     </CheckBox>
                                 </DataTemplate>
@@ -522,7 +522,7 @@
                             <DockPanel Margin="0,0,0,8">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                     <Button x:Name="PauseQueueButton" Content="Pausar" Click="PauseQueueButton_Click" Margin="0,0,8,0"/>
-                                    <Button x:Name="CancelQueueButton" Content="Cancelar pendientes" Click="CancelQueueButton_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="CancelQueueButton" Content="Parar después de esta" Click="StopQueueButton_Click" Margin="0,0,8,0"/>
                                     <Button Content="Limpiar terminadas" Click="ClearQueueButton_Click"/>
                                 </StackPanel>
                                 <StackPanel><TextBlock Text="Cola" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="QueueStatusText" Style="{StaticResource Muted}"/></StackPanel>
@@ -613,10 +613,23 @@
 
         <!-- Barra de estado -->
         <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="26,8,24,9">
+            <StackPanel>
+            <!-- Operación en curso: visible desde cualquier sección -->
+            <DockPanel x:Name="OperationPanel" Margin="0,8,0,10" Visibility="Collapsed">
+                <Button x:Name="StopQueueButton" DockPanel.Dock="Right" Content="Parar después de esta" Click="StopQueueButton_Click" VerticalAlignment="Center" Margin="24,0,0,0"/>
+                <StackPanel>
+                    <TextBlock x:Name="OperationTitle" Style="{StaticResource Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                    <ProgressBar x:Name="OperationBar" Minimum="0" Maximum="100" Margin="0,8" AutomationProperties.Name="Avance del programa actual"/>
+                    <TextBlock x:Name="OperationDetail" Style="{StaticResource Muted}" FontSize="13"/>
+                    <TextBlock x:Name="OperationNext" Style="{StaticResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="OperationWarning" Style="{StaticResource Muted}" FontSize="13" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,4,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+            </DockPanel>
             <DockPanel>
                 <ProgressBar x:Name="ProgressBar" DockPanel.Dock="Right" Width="260" Minimum="0" Maximum="100" VerticalAlignment="Center" Visibility="Hidden"/>
                 <TextBlock x:Name="StatusText" Text="Preparado." Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
             </DockPanel>
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

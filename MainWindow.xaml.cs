@@ -268,19 +268,23 @@ public partial class MainWindow : Window
         var selected = Updates.Where(x => x.IsSelected).ToList(); if (selected.Count == 0) return;
         if (!Dialogs.Confirm(this, $"Se actualizarán {selected.Count} programas, uno por uno.", "Confirmar actualizaciones")) return;
         PrepareQueue(selected.Select(x => new OperationItem { Type = "Actualizar", Name = x.Name, Id = x.Id }));
-        SetBusy(true, "Actualizando…"); ProgressBar.IsIndeterminate = false; ProgressBar.Maximum = selected.Count; ProgressBar.Value = 0;
-        var ok = 0; var failed = 0;
+        SetBusy(true, "Actualizando…");
+        var ok = 0; var failed = 0; var done = 0;
         try
         {
+            var started = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using var downloads = StartDownloads(selected.Select(x => (x.Id, x.Name, (Action<string>)(t => x.Status = t))).ToList(), started);
             for (var i = 0; i < selected.Count; i++)
             {
                 if (!await WaitForQueueAsync()) break;
                 var package = selected[i];
+                started.Add(package.Id);
                 var operation = Operations.FirstOrDefault(o => o.Type == "Actualizar" && o.Id.Equals(package.Id, StringComparison.OrdinalIgnoreCase) && o.Status == "En espera");
                 if (operation is not null) operation.Status = "Ejecutando";
-                package.Status = "Actualizando…"; StatusText.Text = $"{i + 1}/{selected.Count} · {package.Name}";
+                package.Status = "Actualizando…"; UpdateQueueStatus(); UpdatesGrid.ScrollIntoView(package);
+                var (title, count) = ($"{i + 1} de {selected.Count} · {package.Name}", selected.Count);
                 _log.AppendLine($"\n[{DateTime.Now:HH:mm:ss}] Actualizando {package.Name} ({package.Id})…");
-                var result = await _winget.UpgradeAsync(package, SilentCheckBox.IsChecked == true);
+                var result = await TrackAsync(title, count, x => package.Status = x, async p => { p = await AfterDownloadAsync(downloads, package.Id, p); return await _winget.UpgradeAsync(package, SilentCheckBox.IsChecked == true, p); });
                 _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Actualizando {package.Name} ({package.Id})…\n{result.Output}\n");
                 if (result.Success)
                 {
@@ -293,7 +297,7 @@ public partial class MainWindow : Window
                     package.Status="Requiere migración"; if(operation is not null)operation.Status="Requiere migración";
                     if(Dialogs.Confirm(this, $"{package.Name} usa ahora una tecnología de instalación diferente. Para actualizar hay que desinstalar la versión actual e instalar la nueva.\n\n¿Realizar la migración?", "Migración de paquete"))
                     {
-                        var migration=await _winget.MigratePackageAsync(package.Id,SilentCheckBox.IsChecked==true);
+                        var migration=await TrackAsync(title, count, x => package.Status = x, p => _winget.MigratePackageAsync(package.Id, SilentCheckBox.IsChecked == true, p));
                         _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Migración {package.Name}: {migration.Output}");
                         if(migration.Success){package.Status="Instalado";package.IsSelected=false;ok++;if(operation is not null)operation.Status="Correcto";AddHistory("Migración",package.Name,package.Id,"Correcto",migration.Output);}
                         else
@@ -326,7 +330,7 @@ public partial class MainWindow : Window
 
                     if (retry)
                     {
-                        var repair = await _winget.MigratePackageAsync(package.Id, SilentCheckBox.IsChecked == true);
+                        var repair = await TrackAsync(title, count, x => package.Status = x, p => _winget.MigratePackageAsync(package.Id, SilentCheckBox.IsChecked == true, p));
                         _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] Recuperación {package.Name}: {repair.Output}");
 
                         if (repair.Success)
@@ -371,9 +375,11 @@ public partial class MainWindow : Window
                     if(operation is not null) operation.Status="Error";
                     AddHistory("Actualización",package.Name,package.Id,"Error",ShortDetails(result.Output));
                 }
-                ProgressBar.Value = i + 1;
+                done++;
             }
-            StatusText.Text = failed == 0 ? $"Actualización terminada: {ok} correctas." : $"Actualización terminada: {ok} correctas y {failed} con error.";
+            await downloads.DisposeAsync();
+            foreach (var left in selected.Skip(done)) left.Status = "Disponible";
+            StatusText.Text = BatchSummary("Actualización", ok, failed, selected.Count - done);
         }
         finally { SetBusy(false); UpdateCounters(); _installedLoaded = false; }
     }
@@ -385,17 +391,20 @@ public partial class MainWindow : Window
         if (selected.Count == 0) return;
         if (!Dialogs.Confirm(this, $"Se instalarán {selected.Count} aplicaciones mediante WinGet.", "Confirmar instalación")) return;
         PrepareQueue(selected.Select(x => new OperationItem { Type = "Instalar", Name = x.Name, Id = x.Id }));
-        SetBusy(true, "Instalando aplicaciones…"); ProgressBar.IsIndeterminate = false; ProgressBar.Maximum = selected.Count; ProgressBar.Value = 0;
-        var ok = 0; var failed = 0;
+        SetBusy(true, "Instalando aplicaciones…");
+        var ok = 0; var failed = 0; var done = 0;
         try
         {
+            var started = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using var downloads = StartDownloads(selected.Select(x => (x.Id, x.Name, (Action<string>)(t => x.Status = t))).ToList(), started);
             for (var i = 0; i < selected.Count; i++)
             {
                 if (!await WaitForQueueAsync()) break;
                 var app = selected[i];
+                started.Add(app.Id);
                 var operation = Operations.FirstOrDefault(o => o.Type == "Instalar" && o.Id.Equals(app.Id, StringComparison.OrdinalIgnoreCase) && o.Status == "En espera");
                 if (operation is not null) operation.Status = "Ejecutando";
-                StatusText.Text = $"{i + 1}/{selected.Count} · Comprobando {app.Name}";
+                UpdateQueueStatus(); StatusText.Text = $"Comprobando {app.Name}…";
                 if (await _winget.IsInstalledAsync(app.Id))
                 {
                     app.Status = WingetService.IsProtectedPackage(app.Id) ? "Protegido" : "Instalado"; app.IsSelected = false; ok++;
@@ -406,13 +415,16 @@ public partial class MainWindow : Window
                 else
                 {
                     app.Status = "Instalando…";
-                    var result = await _winget.InstallAsync(app.Id, InstallSilentCheckBox.IsChecked == true); _log.AppendLine(result.Output);
+                    StatusText.Text = "Instalando aplicaciones…";
+                    var result = await TrackAsync($"{i + 1} de {selected.Count} · {app.Name}", selected.Count, x => app.Status = x, async p => { p = await AfterDownloadAsync(downloads, app.Id, p); return await _winget.InstallAsync(app.Id, InstallSilentCheckBox.IsChecked == true, p); }); _log.AppendLine(result.Output);
                     if (result.Success) { app.Status = "Instalado"; app.IsSelected = false; ok++; if (operation is not null) operation.Status = "Correcto"; AddHistory("Instalación", app.Name, app.Id, "Correcto", app.Version); }
                     else { app.Status = "Error"; failed++; if (operation is not null) operation.Status = "Error"; AddHistory("Instalación", app.Name, app.Id, "Error", ShortDetails(result.Output)); }
                 }
-                ProgressBar.Value = i + 1;
+                done++;
             }
-            StatusText.Text = failed == 0 ? $"Instalación terminada: {ok} aplicaciones instaladas." : $"Instalación terminada: {ok} correctas y {failed} con error.";
+            await downloads.DisposeAsync();
+            foreach (var left in selected.Skip(done)) left.Status = "No instalado";
+            StatusText.Text = BatchSummary("Instalación", ok, failed, selected.Count - done);
         }
         finally { SetBusy(false); UpdateInstallCounter(); await RefreshCatalogStatusAsync(); _installedLoaded = false; }
     }
@@ -478,22 +490,23 @@ public partial class MainWindow : Window
         if (_busy) return;
         var selected = InstalledPackages.Where(x => x.IsSelected).ToList(); if (selected.Count == 0) return;
         if (!Dialogs.Confirm(this, $"Se desinstalarán {selected.Count} aplicaciones.\n\nEsta acción puede eliminar datos o configuraciones de esas aplicaciones.", "Confirmar desinstalación")) return;
-        SetBusy(true, "Desinstalando…"); ProgressBar.IsIndeterminate = false; ProgressBar.Maximum = selected.Count; ProgressBar.Value = 0;
+        PrepareQueue([]);
+        SetBusy(true, "Desinstalando…");
         try
         {
             for (var i = 0; i < selected.Count; i++)
             {
-                var app = selected[i]; StatusText.Text = $"{i + 1}/{selected.Count} · {app.Name}";
+                if (!await WaitForQueueAsync()) break;
+                var app = selected[i];
                 if (WingetService.IsProtectedPackage(app.Id))
                 {
                     _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] {app.Name}: componente protegido; desinstalación omitida.");
                     AddHistory("Desinstalación", app.Name, app.Id, "Omitido", "Componente protegido de Windows");
-                    app.IsSelected = false; ProgressBar.Value = i + 1; continue;
+                    app.IsSelected = false; continue;
                 }
-                var result = await _winget.UninstallAsync(app.Id, true, app.Source); _log.AppendLine(result.Output);
+                var result = await TrackAsync($"{i + 1} de {selected.Count} · {app.Name}", selected.Count, x => app.Status = x, p => { p.Report(new("Desinstalando")); return _winget.UninstallAsync(app.Id, true, app.Source); }); _log.AppendLine(result.Output);
                 var stillInstalled = !result.Success && await _winget.IsInstalledAsync(app.Id);
                 AddHistory("Desinstalación", app.Name, app.Id, result.Success ? "Correcto" : "Error", result.Success ? app.Version : ShortDetails(result.Output) + (stillInstalled ? " · Sigue instalado" : ""));
-                ProgressBar.Value = i + 1;
             }
             _installedLoaded = false;
         }
@@ -518,7 +531,8 @@ public partial class MainWindow : Window
         try
         {
             item.Status = "Instalando…";
-            var result = await _winget.InstallAsync(item.Id, InstallSilentCheckBox.IsChecked == true);
+            await using var downloads = StartDownloads([(item.Id, item.Name, _ => { })], [item.Id]);
+            var result = await TrackAsync(item.Name, 1, x => item.Status = x, async p => { p = await AfterDownloadAsync(downloads, item.Id, p); return await _winget.InstallAsync(item.Id, InstallSilentCheckBox.IsChecked == true, p); });
             _log.AppendLine(result.Output);
             item.Status = result.Success ? "Instalado" : "Error";
             AddHistory("Instalación", item.Name, item.Id, result.Success ? "Correcto" : "Error", result.Success ? item.Version : ShortDetails(result.Output));
@@ -618,6 +632,7 @@ public partial class MainWindow : Window
         while (_queuePaused && !_queueCancelled)
         {
             UpdateQueueStatus();
+            OperationDetail.Text = "En pausa";
             await Task.Delay(200);
         }
         if (_queueCancelled)
@@ -636,12 +651,99 @@ public partial class MainWindow : Window
         UpdateQueueStatus();
     }
 
-    private void CancelQueueButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Deja terminar el programa actual y no empieza el siguiente. Se puede deshacer mientras tanto.</summary>
+    private void StopQueueButton_Click(object sender, RoutedEventArgs e)
     {
-        _queueCancelled = true;
-        foreach (var op in Operations.Where(o => o.Status == "En espera")) op.Status = "Cancelado";
+        if (!_busy) return;
+        _queueCancelled = !_queueCancelled;
         UpdateQueueStatus();
-        StatusText.Text = "Se cancelarán las operaciones pendientes. La operación actual no se interrumpe.";
+        StatusText.Text = _queueCancelled ? "Se parará cuando termine el programa actual." : "Se continuará con el resto.";
+    }
+
+    private static string BatchSummary(string action, int ok, int failed, int left) =>
+        $"{action} {(left > 0 ? "detenida" : "terminada")}: {Plural(ok, "correcta", "correctas")}"
+        + (failed > 0 ? $", {failed} con error" : "") + (left > 0 ? $", {left} sin hacer" : "") + ".";
+
+    /// <summary>Ejecuta una operación de WinGet mostrando su fase, avance y tiempo en el panel inferior.</summary>
+    private async Task<(bool Success, string Output)> TrackAsync(string title, int count, Action<string> setStatus, Func<IProgress<WingetProgress>, Task<(bool Success, string Output)>> run)
+    {
+        var total = Stopwatch.StartNew();
+        var still = Stopwatch.StartNew();
+        var current = new WingetProgress("Preparando");
+        var finished = false;
+
+        void Show()
+        {
+            OperationBar.IsIndeterminate = current.Percent is null;
+            OperationBar.Value = current.Percent ?? 0;
+            OperationDetail.Text = string.Join(" · ", new[] { current.Phase, current.Percent is { } p ? $"{p:0} %" : "", current.Amount, Elapsed(total.Elapsed) }.Where(x => x.Length > 0));
+            var stuck = still.Elapsed >= StallWarning;
+            OperationWarning.Visibility = stuck ? Visibility.Visible : Visibility.Collapsed;
+            if (stuck) OperationWarning.Text = current.Phase == WingetProgressReader.Downloading
+                ? "No hay señales de avance desde hace un rato. Puede ser una descarga lenta; comprueba también la conexión."
+                : "Está tardando. Puede ser normal en programas grandes, pero mira si hay una ventana del instalador o un permiso de administrador esperando detrás.";
+        }
+
+        var progress = new Progress<WingetProgress>(value =>
+        {
+            if (finished) return;
+            current = value;
+            still.Restart();
+            setStatus(value.Percent is { } p ? $"{value.Phase} {p:0} %" : value.Phase + "…");
+            Show();
+        });
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => Show();
+
+        OperationTitle.Text = title;
+        StopQueueButton.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        OperationPanel.Visibility = Visibility.Visible;
+        ProgressBar.Visibility = Visibility.Hidden;
+        UpdateQueueStatus();
+        Show();
+        timer.Start();
+        try { return await run(progress); }
+        finally { finished = true; timer.Stop(); OperationWarning.Visibility = Visibility.Collapsed; OperationBar.IsIndeterminate = false; OperationBar.Value = 0; }
+    }
+
+    /// <summary>Va descargando por orden los instaladores de la lista; los de <paramref name="started"/> ya no cambian su estado desde aquí.</summary>
+    private InstallerPrefetcher StartDownloads(List<(string Id, string Name, Action<string> SetStatus)> items, HashSet<string> started)
+    {
+        var ready = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var report = new Progress<(string Id, WingetProgress? Value)>(r =>
+        {
+            if (!_busy) return;
+            if (r.Value?.Phase == InstallerPrefetcher.Ready) ready.Add(r.Id);
+            var waiting = ready.Count(x => !started.Contains(x));
+            var active = "";
+            if (!started.Contains(r.Id))
+            {
+                var item = items.First(x => x.Id.Equals(r.Id, StringComparison.OrdinalIgnoreCase));
+                item.SetStatus(r.Value is null ? "Disponible" : r.Value.Percent is { } p ? $"{r.Value.Phase} {p:0} %" : r.Value.Phase == InstallerPrefetcher.Ready ? r.Value.Phase : r.Value.Phase + "…");
+                if (r.Value is { } v && v.Phase != InstallerPrefetcher.Ready)
+                    active = string.Join(" · ", new[] { $"descargando {item.Name}", v.Percent is { } q ? $"{q:0} %" : "", v.Amount }.Where(x => x.Length > 0));
+            }
+            OperationNext.Text = "Mientras tanto: " + string.Join(" · ", new[] { active, waiting > 0 ? Plural(waiting, "lista para instalar", "listas para instalar") : "" }.Where(x => x.Length > 0));
+            OperationNext.Visibility = active.Length > 0 || waiting > 0 ? Visibility.Visible : Visibility.Collapsed;
+        });
+        return new InstallerPrefetcher(items.Select(x => x.Id).ToList(), _winget.GetInstallerAsync, () => _queueCancelled || _queuePaused, report);
+    }
+
+    /// <summary>Espera el instalador adelantado. Si está listo, WinGet pasa directamente a instalar.</summary>
+    private static async Task<IProgress<WingetProgress>> AfterDownloadAsync(InstallerPrefetcher downloads, string id, IProgress<WingetProgress> progress) =>
+        await downloads.WaitAsync(id, progress)
+            ? new RelayProgress(v => progress.Report(v.Phase == WingetProgressReader.Preparing ? v with { Phase = WingetProgressReader.Installing } : v))
+            : progress;
+
+    private static readonly TimeSpan StallWarning = TimeSpan.FromSeconds(90);
+    private static string Elapsed(TimeSpan t) => t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes} min {t.Seconds:00} s" : $"{t.Seconds} s";
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!e.Cancel && OperationPanel.Visibility == Visibility.Visible && !Dialogs.Confirm(this,
+            "Hay un programa a medio instalar o desinstalar. Si cierras ahora no se hará el resto, y el actual puede quedar incompleto.\n\nPara parar sin riesgo, usa «Parar después de esta».",
+            "¿Cerrar Decyber Tools?", "Cerrar igualmente")) e.Cancel = true;
+        base.OnClosing(e);
     }
 
     private void ClearQueueButton_Click(object sender, RoutedEventArgs e)
@@ -654,9 +756,11 @@ public partial class MainWindow : Window
     {
         if (QueueStatusText is null) return;
         QueuePanel.Visibility = Operations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StopQueueButton.Content = CancelQueueButton.Content = _queueCancelled ? "Continuar con el resto" : "Parar después de esta";
+        CancelQueueButton.IsEnabled = PauseQueueButton.IsEnabled = _busy;
         var waiting = Operations.Count(o => o.Status == "En espera");
         var running = Operations.Count(o => o.Status == "Ejecutando");
-        QueueStatusText.Text = _queuePaused ? $"Pausada · {waiting} pendientes" : running > 0 ? $"{running} ejecutando · {waiting} pendientes" : waiting > 0 ? $"{waiting} pendientes" : "Sin operaciones pendientes";
+        QueueStatusText.Text = _queueCancelled && running > 0 ? $"Se parará al terminar el actual · {waiting} sin hacer" : _queuePaused ? $"Pausada · {waiting} pendientes" : running > 0 ? $"{running} ejecutando · {waiting} pendientes" : waiting > 0 ? $"{waiting} pendientes" : "Sin operaciones pendientes";
     }
 
     private void InstalledFilterTextBox_TextChanged(object sender, TextChangedEventArgs e) => InstalledView?.Refresh();
@@ -1131,6 +1235,8 @@ public partial class MainWindow : Window
         _busy = busy;
         RefreshButton.IsEnabled = !busy; UpdatesGrid.IsEnabled = !busy; SilentCheckBox.IsEnabled = !busy; HomeRefreshButton.IsEnabled = !busy; TweakGrid.IsEnabled = !busy; TweakApplyButton.IsEnabled = !busy;
         ProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Hidden;
+        if (!busy) { OperationPanel.Visibility = OperationNext.Visibility = Visibility.Collapsed; _queueCancelled = _queuePaused = false; PauseQueueButton.Content = "Pausar"; }
+        UpdateQueueStatus();
         CatalogGrid.IsEnabled = !busy; SearchResultsGrid.IsEnabled = !busy; WingetSearchButton.IsEnabled = !busy; CategoryComboBox.IsEnabled = !busy; CatalogFilterTextBox.IsEnabled = !busy; InstallSilentCheckBox.IsEnabled = !busy;
         BasicProfileButton.IsEnabled = !busy; TechProfileButton.IsEnabled = !busy; NetworkProfileButton.IsEnabled = !busy; MediaProfileButton.IsEnabled = !busy; ClearProfileButton.IsEnabled = !busy; RefreshCatalogButton.IsEnabled = !busy;
         InstalledGrid.IsEnabled = !busy; RefreshInstalledButton.IsEnabled = !busy; InstalledFilterTextBox.IsEnabled = !busy;

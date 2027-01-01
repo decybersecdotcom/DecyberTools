@@ -24,15 +24,18 @@ public sealed class WingetService
         return ParseUpgradeTable(result.StdOut);
     }
 
-    public async Task<(bool Success, string Output)> UpgradeAsync(PackageUpdate package, bool silent)
+    public async Task<(bool Success, string Output)> UpgradeAsync(PackageUpdate package, bool silent, IProgress<WingetProgress>? progress = null)
     {
         var silentArg = silent ? " --silent" : "";
         var args = $"upgrade --id {Quote(package.Id)} --exact{silentArg} --accept-source-agreements --accept-package-agreements --disable-interactivity";
-        var result = await RunAsync(args);
+        var result = await RunAsync(args, progress, package.Id);
         if (result.ExitCode == 0) return (true, Combine(result));
         var output = Combine(result);
         if (output.Contains("0x80073d28", StringComparison.OrdinalIgnoreCase))
+        {
+            progress?.Report(new("Instalando como administrador"));
             return await RunElevatedWingetAsync(args, "Actualización");
+        }
         return (false, output);
     }
 
@@ -53,11 +56,12 @@ public sealed class WingetService
         output.Contains("cancelada en la solicitud UAC", StringComparison.OrdinalIgnoreCase) ||
         output.Contains("cancelled the installation", StringComparison.OrdinalIgnoreCase);
 
-    public async Task<(bool Success, string Output)> MigratePackageAsync(string id, bool silent)
+    public async Task<(bool Success, string Output)> MigratePackageAsync(string id, bool silent, IProgress<WingetProgress>? progress = null)
     {
+        progress?.Report(new(WingetProgressReader.Removing));
         var u = await UninstallAsync(id, silent);
         if (!u.Success) return (false, "No se pudo retirar la versión anterior." + Environment.NewLine + u.Output);
-        var i = await InstallAsync(id, silent);
+        var i = await InstallAsync(id, silent, progress);
         return i.Success ? (true, "Migración completada.") :
             (false, "La versión anterior se retiró, pero falló la instalación nueva." + Environment.NewLine + i.Output);
     }
@@ -142,6 +146,12 @@ public sealed class WingetService
         return ParseSearchTable(result.StdOut);
     }
 
+    public async Task<InstallerInfo?> GetInstallerAsync(string id)
+    {
+        var result = await RunAsync($"show --id {Quote(id)} --exact --accept-source-agreements --disable-interactivity");
+        return result.ExitCode == 0 ? InstallerPrefetcher.Parse(id, result.StdOut) : null;
+    }
+
     public async Task<string> ShowPackageAsync(string id)
     {
         if (string.IsNullOrWhiteSpace(id)) return "";
@@ -150,11 +160,11 @@ public sealed class WingetService
         return string.IsNullOrWhiteSpace(output) ? $"No se pudieron obtener detalles de {id}." : output;
     }
 
-    public async Task<(bool Success, string Output)> InstallAsync(string id, bool silent)
+    public async Task<(bool Success, string Output)> InstallAsync(string id, bool silent, IProgress<WingetProgress>? progress = null)
     {
         var silentArg = silent ? " --silent" : "";
         var args = $"install --id {Quote(id)} --exact{silentArg} --accept-source-agreements --accept-package-agreements --disable-interactivity";
-        var result = await RunAsync(args);
+        var result = await RunAsync(args, progress, id);
         return (result.ExitCode == 0, Combine(result));
     }
 
@@ -261,10 +271,10 @@ public sealed class WingetService
         };
     }
 
-    private static string Combine(ProcessResult result) => (result.StdOut + Environment.NewLine + result.StdErr).Trim();
+    private static string Combine(ProcessResult result) => WingetProgressReader.Clean(result.StdOut + Environment.NewLine + result.StdErr).Trim();
     private static string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
 
-    private static async Task<ProcessResult> RunAsync(string arguments)
+    private static async Task<ProcessResult> RunAsync(string arguments, IProgress<WingetProgress>? progress = null, string packageId = "")
     {
         var psi = new ProcessStartInfo
         {
@@ -280,16 +290,48 @@ public sealed class WingetService
         try
         {
             using var process = new Process { StartInfo = psi };
+            var started = DateTime.UtcNow;
             process.Start();
-            var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            return new ProcessResult(process.ExitCode, await stdoutTask, await stderrTask);
+            if (progress is null)
+            {
+                var stdoutTask = process.StandardOutput.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                return new ProcessResult(process.ExitCode, await stdoutTask, await stderrTask);
+            }
+
+            var reader = new WingetProgressReader(progress);
+            reader.Report(WingetProgressReader.Preparing);
+            var output = new StringBuilder();
+            var readTask = ReadWithProgressAsync(process.StandardOutput, output, reader);
+            var exitTask = process.WaitForExitAsync();
+            var folder = Path.Combine(Path.GetTempPath(), "WinGet");
+            while (await Task.WhenAny(exitTask, Task.Delay(1000)) != exitTask)
+                await Task.Run(() => reader.CheckFolder(folder, packageId, started));
+            await exitTask;
+            // Si el instalador deja algo abierto que heredó la salida, el final no llega nunca: no se espera sin límite.
+            await Task.WhenAny(Task.WhenAll(readTask, stderrTask), Task.Delay(5000));
+            lock (output) return new ProcessResult(process.ExitCode, output.ToString(), stderrTask.IsCompletedSuccessfully ? stderrTask.Result : "");
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
             throw new InvalidOperationException("No se ha encontrado winget.exe. Instala o actualiza 'App Installer' desde Microsoft Store.", ex);
         }
+    }
+
+    private static async Task ReadWithProgressAsync(StreamReader source, StringBuilder output, WingetProgressReader reader)
+    {
+        var buffer = new char[1024];
+        try
+        {
+            int read;
+            while ((read = await source.ReadAsync(buffer)) > 0)
+            {
+                lock (output) output.Append(buffer, 0, read);
+                reader.Feed(buffer.AsSpan(0, read));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
     }
 
     internal static List<PackageUpdate> ParseUpgradeTable(string output) => ReadTables(output)

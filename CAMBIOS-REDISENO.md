@@ -7,6 +7,13 @@
 - Los tweaks usan interruptores. Los cambios quedan pendientes hasta pulsar Aplicar, también para restaurar.
 - Diálogos propios en lugar de los de Windows clásico.
 
+## Instalaciones y actualizaciones
+- Un panel, visible desde cualquier sección, muestra el programa actual, la fase, el porcentaje de descarga y el tiempo.
+- Los instaladores siguientes se descargan mientras se instala el actual. Se comprueba su hash, y WinGet lo vuelve a comprobar antes de instalar. Si no se puede adelantar uno, lo descarga WinGet y no hay porcentaje.
+- Aviso cuando pasan 90 segundos sin señales de avance.
+- "Parar después de esta" termina el programa en curso y no sigue con el resto.
+- La aplicación avisa si se intenta cerrar con una operación a medias.
+
 ## Errores corregidos
 - Aplicar varios tweaks de equipo pedía permiso de administrador una vez por cada uno. Ahora, una sola vez.
 - El resultado de un tweak se comprueba releyendo el Registro.
